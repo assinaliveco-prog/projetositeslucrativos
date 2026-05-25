@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { appendEvent } from "./storage.js";
+import { generateOutreachCopy } from "./copy/outreachCopy.js";
 
 export async function dispatchLeads(leads, options) {
   const results = [];
@@ -12,6 +13,7 @@ export async function dispatchLeads(leads, options) {
     }
 
     const strategy = normalizeStrategy(lead.salesStrategy);
+    const copy = options.skipCopy ? null : await generateOutreachCopy(lead, options);
     const payload = {
       event: "lead.approved",
       lead,
@@ -21,6 +23,7 @@ export async function dispatchLeads(leads, options) {
         escalateToCallOn: strategy === "call" ? ["always"] : ["hesitation", "distrust", "price_objection", "requests_human"],
         hint: strategyHint(strategy)
       },
+      copy,
       meta: {
         source: "local-site-sales-automation",
         sentAt: new Date().toISOString()
