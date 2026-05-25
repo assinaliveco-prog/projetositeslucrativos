@@ -1,0 +1,38 @@
+{
+  "headline": "Teste Local — Atendimento de qualidade em sua cidade",
+  "subheadline": "Negocio local com avaliações reais e atendimento próximo.",
+  "ctaPrimary": "Fale conosco no WhatsApp",
+  "ctaSecondary": "Ver serviços",
+  "about": "Teste Local atua em sua cidade oferecendo negocio local com foco no cliente. Trabalhamos para entregar atendimento ágil, preço justo e qualidade que os clientes recomendam.",
+  "services": [
+    {
+      "title": "Negocio local - Consulta inicial",
+      "description": "Avaliação rápida e orçamento sem compromisso."
+    },
+    {
+      "title": "Atendimento personalizado",
+      "description": "Soluções pensadas para o seu caso."
+    },
+    {
+      "title": "Pós-atendimento",
+      "description": "Acompanhamento após o serviço para garantir resultado."
+    }
+  ],
+  "proofPoints": [
+    "Atendimento próximo e humano",
+    "Profissionais experientes",
+    "Avaliações reais de clientes locais"
+  ],
+  "faq": [
+    {
+      "q": "Como funciona o atendimento?",
+      "a": "Você nos chama no WhatsApp, alinhamos a necessidade e marcamos o atendimento."
+    },
+    {
+      "q": "Atendem em toda a cidade?",
+      "a": "Sim, atendemos em sua cidade e região próxima."
+    }
+  ],
+  "_source": "template_fallback",
+  "_error": "Anthropic 401: {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"},\"request_id\":\"req_011CbPoq8FqBsQUHyaMXv1r8\"}"
+}

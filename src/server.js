@@ -7,6 +7,7 @@ import { createSiteBrief } from "./siteBrief.js";
 import { appendEvent, listSiteBriefs, loadLeadsCsv, readSiteBrief, saveSiteBrief, updateLead } from "./storage.js";
 import { postWebhook } from "./webhooks.js";
 import { WA_STATUS_EVENTS } from "./types.js";
+import { buildSiteFromBrief } from "./builder/siteBuilder.js";
 
 const config = getConfig();
 
@@ -26,6 +27,11 @@ export function startServer(options = {}) {
 
       if (req.method === "GET" && url.pathname.startsWith("/assets/")) {
         return sendStatic(res, join("public", url.pathname));
+      }
+
+      if (req.method === "GET" && url.pathname.startsWith("/sites/")) {
+        const rel = url.pathname.replace(/^\/sites\//, "");
+        return sendStatic(res, join("data/output/sites", rel));
       }
 
       if (req.method === "GET" && url.pathname === "/api/leads") {
@@ -71,16 +77,21 @@ export function startServer(options = {}) {
         await appendEvent({ type: "sale_received", leadId: brief.leadId, briefId: brief.id, paymentConfirmed: brief.sale.paymentConfirmed });
 
         let forwarded = false;
-        if (runtime.siteBuilderWebhookUrl && brief.sale.paymentConfirmed) {
-          await postWebhook(runtime.siteBuilderWebhookUrl, {
-            event: "site_brief.created",
-            brief
-          }, runtime.webhookSecret);
-          forwarded = true;
-          await appendEvent({ type: "site_builder_forwarded", briefId: brief.id });
+        let built = null;
+        if (brief.sale.paymentConfirmed) {
+          if (runtime.siteBuilderWebhookUrl) {
+            await postWebhook(runtime.siteBuilderWebhookUrl, {
+              event: "site_brief.created",
+              brief
+            }, runtime.webhookSecret);
+            forwarded = true;
+            await appendEvent({ type: "site_builder_forwarded", briefId: brief.id });
+          } else if (runtime.autoBuildSite) {
+            built = await autoBuild(brief, runtime);
+          }
         }
-
-        return sendJson(res, 201, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded });
+        const savedPath = built ? await saveSiteBrief(brief) : filePath;
+        return sendJson(res, 201, { ok: true, briefId: brief.id, filePath: savedPath, status: brief.status, forwarded, built });
       }
 
       if (req.method === "POST" && req.url === "/webhooks/payment") {
@@ -97,6 +108,7 @@ export function startServer(options = {}) {
         brief.sale.paidAt = new Date().toISOString();
         if (brief.status === "awaiting_payment") brief.status = "pending_review";
         let forwarded = false;
+        let built = null;
         if (runtime.siteBuilderWebhookUrl) {
           await postWebhook(runtime.siteBuilderWebhookUrl, {
             event: "site_brief.created",
@@ -104,10 +116,23 @@ export function startServer(options = {}) {
           }, runtime.webhookSecret);
           forwarded = true;
           await appendEvent({ type: "site_builder_forwarded", briefId: brief.id, trigger: "payment" });
+        } else if (runtime.autoBuildSite) {
+          built = await autoBuild(brief, runtime);
         }
         const filePath = await saveSiteBrief(brief);
         await appendEvent({ type: "payment_confirmed", briefId: brief.id, paymentMethod: brief.sale.paymentMethod });
-        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded });
+        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded, built });
+      }
+
+      if (req.method === "POST" && url.pathname.match(/^\/api\/site-briefs\/([^/]+)\/build$/)) {
+        const briefId = url.pathname.match(/^\/api\/site-briefs\/([^/]+)\/build$/)[1];
+        const brief = await readSiteBrief(briefId);
+        if (!brief.sale?.paymentConfirmed) {
+          return sendJson(res, 409, { ok: false, error: "payment_not_confirmed" });
+        }
+        const built = await autoBuild(brief, runtime);
+        const filePath = await saveSiteBrief(brief);
+        return sendJson(res, 200, { ok: true, briefId, filePath, built, status: brief.status });
       }
 
       const approveMatch = url.pathname.match(/^\/(?:api\/)?site-briefs\/([^/]+)\/approve$/);
@@ -168,6 +193,22 @@ export function startServer(options = {}) {
 
 if (process.argv[1] && process.argv[1].endsWith("server.js")) {
   startServer();
+}
+
+async function autoBuild(brief, runtime) {
+  const result = await buildSiteFromBrief(brief, {
+    publicBaseUrl: runtime.publicBaseUrl,
+    anthropicApiKey: runtime.anthropicApiKey,
+    openaiApiKey: runtime.openaiApiKey
+  });
+  brief.siteUrl = result.previewUrl;
+  brief.previewUrl = result.previewUrl;
+  brief.builtAt = new Date().toISOString();
+  if (brief.status === "pending_review" || brief.status === "awaiting_payment") {
+    brief.status = "built_pending_approval";
+  }
+  await appendEvent({ type: "site_built_local", briefId: brief.id, source: result.contentSource, previewUrl: result.previewUrl });
+  return result;
 }
 
 async function applyWaStatus(event) {

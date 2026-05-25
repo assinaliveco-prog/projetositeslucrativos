@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { startServer } from "../src/server.js";
 
 test("serves dashboard and core APIs", async () => {
-  const server = startServer({ port: 0, webhookSecret: "test-secret", siteBuilderWebhookUrl: "" });
+  const server = startServer({ port: 0, webhookSecret: "test-secret", siteBuilderWebhookUrl: "", autoBuildSite: false });
   await once(server, "listening");
   const { port } = server.address();
 
@@ -64,7 +64,8 @@ test("auto-delivers built site to client webhook only after approval", async () 
     webhookSecret: "test-secret",
     siteBuilderWebhookUrl: "",
     clientDeliveryWebhookUrl: `http://localhost:${clientPort}/deliver`,
-    autoDeliverSite: true
+    autoDeliverSite: true,
+    autoBuildSite: false
   });
   await once(server, "listening");
   const { port } = server.address();

@@ -17,7 +17,9 @@ export function getConfig(overrides = {}) {
     apifyInput: overrides.apifyInput ?? process.env.APIFY_INPUT ?? "",
     apifyTimeoutSecs: Number(overrides.apifyTimeoutSecs ?? process.env.APIFY_TIMEOUT_SECS ?? 300),
     defaultSalesStrategy: overrides.defaultSalesStrategy ?? process.env.DEFAULT_SALES_STRATEGY ?? "adaptive",
-    autoDeliverSite: parseBoolean(overrides.autoDeliverSite ?? process.env.AUTO_DELIVER_SITE ?? true)
+    autoDeliverSite: parseBoolean(overrides.autoDeliverSite ?? process.env.AUTO_DELIVER_SITE ?? true),
+    autoBuildSite: parseBoolean(overrides.autoBuildSite ?? process.env.AUTO_BUILD_SITE ?? true),
+    publicBaseUrl: overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? ""
   };
 }
 
