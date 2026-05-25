@@ -70,7 +70,9 @@ function renderLeads() {
       <td>${websitePill(lead)}</td>
       <td>${escapeHtml(lead.reputationTier)}</td>
       <td class="score">${escapeHtml(lead.opportunityScore)}</td>
+      <td>${strategyPill(lead)}</td>
       <td>${statusPill(lead)}</td>
+      <td>${engagementCell(lead)}</td>
       <td>
         <div class="row-actions">
           <button type="button" data-action="approve" data-id="${lead.id}">Aprovar</button>
@@ -100,18 +102,31 @@ function renderBriefs() {
     return;
   }
 
-  els.briefList.innerHTML = state.briefs.map((brief) => `
+  els.briefList.innerHTML = state.briefs.map((brief) => {
+    const paid = brief.sale?.paymentConfirmed;
+    const builtUrl = brief.siteUrl || brief.previewUrl || "";
+    const localPreview = builtUrl ? toLocalPreview(builtUrl, brief.id) : "";
+    return `
     <div class="brief">
       <strong>${escapeHtml(brief.business?.name ?? brief.id)}</strong>
-      <p>${escapeHtml(brief.status)} · ${escapeHtml(brief.sale?.package ?? "")} · ${escapeHtml(brief.sale?.soldPrice ?? "")}</p>
+      <p>
+        <span class="pill ${paid ? "" : "warn"}">${paid ? "pago" : "aguardando pgto"}</span>
+        <span class="pill">${escapeHtml(brief.status)}</span>
+        <span class="pill">${escapeHtml(brief.sale?.package ?? "")} ${escapeHtml(brief.sale?.soldPrice ?? "")}</span>
+        ${brief.deliveredAt ? `<span class="pill">entregue</span>` : ""}
+      </p>
       <p>${escapeHtml(brief.siteDirection?.goal ?? "")}</p>
-      ${brief.status === "pending_review" ? `<button type="button" class="ghost" data-brief="${brief.id}">Aprovar brief</button>` : ""}
-    </div>
-  `).join("");
+      ${localPreview ? `<p><a href="${escapeHtml(localPreview)}" target="_blank" rel="noopener">Abrir preview do site</a></p>` : ""}
+      <div class="row-actions">
+        ${paid && !builtUrl ? `<button type="button" data-build="${brief.id}">Gerar site</button>` : ""}
+        ${brief.status === "pending_review" || brief.status === "built_pending_approval" ? `<button type="button" class="ghost" data-approve="${brief.id}">Aprovar brief</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
 
-  els.briefList.querySelectorAll("button").forEach((button) => {
+  els.briefList.querySelectorAll("button[data-approve]").forEach((button) => {
     button.addEventListener("click", async () => {
-      const result = await api(`/api/site-briefs/${button.dataset.brief}/approve`, {
+      const result = await api(`/api/site-briefs/${button.dataset.approve}/approve`, {
         method: "POST",
         body: JSON.stringify({ reviewer: "LO" })
       });
@@ -119,6 +134,33 @@ function renderBriefs() {
       await refresh();
     });
   });
+
+  els.briefList.querySelectorAll("button[data-build]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const result = await api(`/api/site-briefs/${button.dataset.build}/build`, { method: "POST" });
+      log(result);
+      await refresh();
+    });
+  });
+}
+
+function toLocalPreview(siteUrl, briefId) {
+  if (siteUrl && siteUrl.startsWith("http")) return siteUrl;
+  return `/sites/${briefId}/index.html`;
+}
+
+function strategyPill(lead) {
+  const strat = String(lead.salesStrategy || "adaptive").toLowerCase();
+  return `<span class="pill ${strat === "direct" ? "" : strat === "call" ? "warn" : ""}">${escapeHtml(strat)}</span>`;
+}
+
+function engagementCell(lead) {
+  if (!lead.lastEngagement) return `<span class="pill">—</span>`;
+  const when = lead.lastEngagementAt ? new Date(lead.lastEngagementAt).toLocaleString("pt-BR") : "";
+  const cls = ["sold", "call_scheduled"].includes(lead.lastEngagement) ? "" :
+              ["lost", "opted_out", "failed"].includes(lead.lastEngagement) ? "bad" :
+              ["replied", "read"].includes(lead.lastEngagement) ? "" : "warn";
+  return `<span class="pill ${cls}">${escapeHtml(lead.lastEngagement)}</span><br><small>${escapeHtml(when)}</small>`;
 }
 
 function websitePill(lead) {

@@ -5,5 +5,8 @@ data/output/*.log
 data/output/*.png
 data/output/events.jsonl
 data/output/site-briefs/*.json
+data/output/sites/*/
 !data/output/.gitkeep
 !data/output/site-briefs/.gitkeep
+!data/output/sites/.gitkeep
+.claude/
