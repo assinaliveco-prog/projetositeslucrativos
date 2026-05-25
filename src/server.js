@@ -64,11 +64,14 @@ export function startServer(options = {}) {
         assertAuthorized(req, runtime.webhookSecret);
         const saleEvent = await readJson(req);
         const brief = createSiteBrief(saleEvent, saleEvent.lead || {});
+        if (!brief.sale.paymentConfirmed) {
+          brief.status = "awaiting_payment";
+        }
         const filePath = await saveSiteBrief(brief);
-        await appendEvent({ type: "sale_received", leadId: brief.leadId, briefId: brief.id });
+        await appendEvent({ type: "sale_received", leadId: brief.leadId, briefId: brief.id, paymentConfirmed: brief.sale.paymentConfirmed });
 
         let forwarded = false;
-        if (runtime.siteBuilderWebhookUrl) {
+        if (runtime.siteBuilderWebhookUrl && brief.sale.paymentConfirmed) {
           await postWebhook(runtime.siteBuilderWebhookUrl, {
             event: "site_brief.created",
             brief
@@ -78,6 +81,33 @@ export function startServer(options = {}) {
         }
 
         return sendJson(res, 201, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded });
+      }
+
+      if (req.method === "POST" && req.url === "/webhooks/payment") {
+        assertAuthorized(req, runtime.webhookSecret);
+        const event = await readJson(req);
+        if (!event.briefId) {
+          return sendJson(res, 400, { ok: false, error: "briefId required" });
+        }
+        const brief = await readSiteBrief(event.briefId);
+        brief.sale = brief.sale || {};
+        brief.sale.paymentConfirmed = true;
+        brief.sale.paymentMethod = event.paymentMethod || brief.sale.paymentMethod || "";
+        brief.sale.paymentReference = event.paymentReference || brief.sale.paymentReference || "";
+        brief.sale.paidAt = new Date().toISOString();
+        if (brief.status === "awaiting_payment") brief.status = "pending_review";
+        let forwarded = false;
+        if (runtime.siteBuilderWebhookUrl) {
+          await postWebhook(runtime.siteBuilderWebhookUrl, {
+            event: "site_brief.created",
+            brief
+          }, runtime.webhookSecret);
+          forwarded = true;
+          await appendEvent({ type: "site_builder_forwarded", briefId: brief.id, trigger: "payment" });
+        }
+        const filePath = await saveSiteBrief(brief);
+        await appendEvent({ type: "payment_confirmed", briefId: brief.id, paymentMethod: brief.sale.paymentMethod });
+        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded });
       }
 
       const approveMatch = url.pathname.match(/^\/(?:api\/)?site-briefs\/([^/]+)\/approve$/);
@@ -187,6 +217,9 @@ async function maybeDeliver(brief, runtime) {
   }
   if (brief.status !== "approved") {
     return { skipped: true, reason: "not_approved" };
+  }
+  if (!brief.sale?.paymentConfirmed) {
+    return { skipped: true, reason: "payment_not_confirmed" };
   }
   if (!brief.siteUrl) {
     return { skipped: true, reason: "site_not_built" };

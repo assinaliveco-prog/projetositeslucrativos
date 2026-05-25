@@ -25,7 +25,8 @@ test("serves dashboard and core APIs", async () => {
         leadId: "lead_test",
         businessName: "Teste Local",
         package: "basic",
-        soldPrice: 1200
+        soldPrice: 1200,
+        paymentConfirmed: true
       })
     });
     assert.equal(sale.status, 201);
@@ -72,7 +73,7 @@ test("auto-delivers built site to client webhook only after approval", async () 
     const sale = await fetch(`http://localhost:${port}/webhooks/sale`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-webhook-secret": "test-secret" },
-      body: JSON.stringify({ leadId: "lead_auto", businessName: "AutoDeliver Ltda", package: "basic", soldPrice: 1500 })
+      body: JSON.stringify({ leadId: "lead_auto", businessName: "AutoDeliver Ltda", package: "basic", soldPrice: 1500, paymentConfirmed: true })
     });
     const { briefId } = await sale.json();
 

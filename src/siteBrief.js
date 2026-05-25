@@ -23,7 +23,11 @@ export function createSiteBrief(saleEvent, lead = {}) {
     sale: {
       package: saleEvent.package || "standard",
       soldPrice: saleEvent.soldPrice || "",
-      notes: saleEvent.notes || ""
+      notes: saleEvent.notes || "",
+      paymentConfirmed: Boolean(saleEvent.paymentConfirmed),
+      paymentMethod: saleEvent.paymentMethod || "",
+      paymentReference: saleEvent.paymentReference || "",
+      paidAt: saleEvent.paymentConfirmed ? new Date().toISOString() : ""
     },
     siteUrl: "",
     previewUrl: "",
