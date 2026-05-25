@@ -98,6 +98,10 @@
 | OPS-02 | Phase 1 | Done |
 | OPS-03 | Phase 1 | Done |
 | INT-04 | Phase 4 | Done |
+| INT-02 | Phase 4 | Done |
+| INT-03 | Phase 4 | Done |
+| AI-02  | Phase 4 | Done |
+| AI-03  | Phase 4 | Done (template-based site builder; LLM optional) |
 
 **Coverage:**
 - v1 requirements: 23 total

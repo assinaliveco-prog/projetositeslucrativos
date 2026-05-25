@@ -131,3 +131,92 @@ End-to-end automated flow (only the human approval gate is manual):
 4. When the brief has both `status=approved` AND `siteUrl`, the server automatically POSTs the delivery payload to `CLIENT_DELIVERY_WEBHOOK_URL` (your client-facing WhatsApp bot) and marks the brief `delivered`.
 
 Disable auto-delivery with `AUTO_DELIVER_SITE=false`.
+
+## AI Outreach Copy
+
+`src/copy/outreachCopy.js` generates a tailored WhatsApp opener per lead. It's automatically attached to every outreach webhook payload as `copy.whatsappOpener` (plus `followUp` and `voicemail`). Provider order:
+
+1. Anthropic if `ANTHROPIC_API_KEY` is set
+2. OpenAI if `OPENAI_API_KEY` is set
+3. Deterministic template (no key required, always works)
+
+Force template-only with `COPY_PROVIDER=template`.
+
+## WhatsApp Status Callbacks
+
+Your WhatsApp bot reports lifecycle events back to:
+
+```bash
+curl -X POST http://localhost:8787/webhooks/wa-status \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d "{\"leadId\":\"lead_xxx\",\"status\":\"replied\"}"
+```
+
+Valid statuses: `sent | delivered | read | replied | call_scheduled | sold | lost | opted_out | failed`. They update `lead.status`, `lead.lastEngagement`, and `lead.lastEngagementAt` in the CSV — visible in the dashboard.
+
+## Payment Gate
+
+A sale only triggers the site builder when payment is confirmed. Two paths:
+
+- Include `paymentConfirmed: true`, `paymentMethod`, `paymentReference` in the original `/webhooks/sale` payload.
+- OR post payment confirmation separately when it clears:
+
+  ```bash
+  curl -X POST http://localhost:8787/webhooks/payment \
+    -H "Content-Type: application/json" \
+    -H "x-webhook-secret: $WEBHOOK_SECRET" \
+    -d "{\"briefId\":\"brief_xxx\",\"paymentMethod\":\"pix\",\"paymentReference\":\"txn_123\"}"
+  ```
+
+Briefs without confirmed payment stay in `awaiting_payment` and are never forwarded to the builder. Auto-delivery to the client is also gated on `paymentConfirmed`.
+
+## Reference Site Builder
+
+If you don't have an external site builder, the server can generate one locally (`AUTO_BUILD_SITE=true`, default). On a paid sale (or after `/webhooks/payment`), it writes:
+
+```
+data/output/sites/<briefId>/index.html
+data/output/sites/<briefId>/content.json
+```
+
+Served at `http://localhost:8787/sites/<briefId>/index.html`. The dashboard surfaces a preview link and an "Aprovar brief" button. Approval then triggers auto-delivery to `CLIENT_DELIVERY_WEBHOOK_URL`.
+
+Build on demand:
+
+```bash
+node src/cli.js build --brief brief_xxx
+# or
+curl -X POST http://localhost:8787/api/site-briefs/brief_xxx/build
+```
+
+Builder content provider order: Anthropic → OpenAI → template (same fallback chain as the copy generator).
+
+## Full End-to-End Flow
+
+```
+Apify scrape ──┐
+Google Places ─┼─► score/filter ─► leads.csv (carries salesStrategy)
+Seed CSV ──────┘                              │
+                                              ▼
+              dispatch ─► OUTREACH_WEBHOOK_URL (your WhatsApp sales bot)
+              payload includes strategy{mode, escalateToCallOn[], hint}
+                          and copy{whatsappOpener, followUp, voicemail}
+                                              │
+              your bot reports status ──► /webhooks/wa-status
+                                              │
+              sale ──► /webhooks/sale ─► brief
+                       paymentConfirmed?     yes ─► forward to builder OR auto-build
+                                              no  ─► awaiting_payment
+                                              │
+                       /webhooks/payment ─────┘ unlocks
+                                              │
+              external builder ─► /webhooks/site-built (siteUrl)
+              OR
+              local builder writes data/output/sites/<id>/index.html
+                                              │
+              YOU APPROVE in dashboard  ◄── only manual step
+                                              │
+              auto ─► CLIENT_DELIVERY_WEBHOOK_URL (your client WA bot)
+                      (requires status=approved AND paymentConfirmed AND siteUrl)
+```
