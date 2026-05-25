@@ -45,7 +45,21 @@ export const LEAD_COLUMNS = [
   "source",
   "sourceUrl",
   "capturedAt",
-  "status"
+  "status",
+  "lastEngagement",
+  "lastEngagementAt"
 ];
 
 export const SALES_STRATEGIES = ["direct", "call", "adaptive"];
+
+export const WA_STATUS_EVENTS = [
+  "sent",
+  "delivered",
+  "read",
+  "replied",
+  "call_scheduled",
+  "sold",
+  "lost",
+  "opted_out",
+  "failed"
+];

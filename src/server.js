@@ -6,6 +6,7 @@ import { collectPipeline, dispatchPipeline } from "./pipeline.js";
 import { createSiteBrief } from "./siteBrief.js";
 import { appendEvent, listSiteBriefs, loadLeadsCsv, readSiteBrief, saveSiteBrief, updateLead } from "./storage.js";
 import { postWebhook } from "./webhooks.js";
+import { WA_STATUS_EVENTS } from "./types.js";
 
 const config = getConfig();
 
@@ -95,6 +96,13 @@ export function startServer(options = {}) {
         return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, delivery });
       }
 
+      if (req.method === "POST" && req.url === "/webhooks/wa-status") {
+        assertAuthorized(req, runtime.webhookSecret);
+        const event = await readJson(req);
+        const result = await applyWaStatus(event);
+        return sendJson(res, result.ok ? 200 : 400, result);
+      }
+
       if (req.method === "POST" && req.url === "/webhooks/site-built") {
         assertAuthorized(req, runtime.webhookSecret);
         const event = await readJson(req);
@@ -130,6 +138,47 @@ export function startServer(options = {}) {
 
 if (process.argv[1] && process.argv[1].endsWith("server.js")) {
   startServer();
+}
+
+async function applyWaStatus(event) {
+  if (!event || !event.leadId || !event.status) {
+    return { ok: false, error: "leadId and status required" };
+  }
+  const status = String(event.status).toLowerCase();
+  if (!WA_STATUS_EVENTS.includes(status)) {
+    return { ok: false, error: `unknown status: ${status}. allowed: ${WA_STATUS_EVENTS.join(",")}` };
+  }
+  try {
+    const lead = await updateLead("data/output/leads.csv", event.leadId, {
+      status: mapStatusToLeadStatus(status),
+      lastEngagement: status,
+      lastEngagementAt: new Date().toISOString()
+    });
+    await appendEvent({
+      type: "wa_status",
+      leadId: event.leadId,
+      status,
+      meta: event.meta || null
+    });
+    return { ok: true, leadId: lead.id, status: lead.status, lastEngagement: lead.lastEngagement };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+function mapStatusToLeadStatus(waStatus) {
+  switch (waStatus) {
+    case "sent": return "outreach_sent";
+    case "delivered": return "outreach_delivered";
+    case "read": return "outreach_read";
+    case "replied": return "in_conversation";
+    case "call_scheduled": return "call_scheduled";
+    case "sold": return "sold";
+    case "lost": return "lost";
+    case "opted_out": return "opted_out";
+    case "failed": return "outreach_failed";
+    default: return waStatus;
+  }
 }
 
 async function maybeDeliver(brief, runtime) {

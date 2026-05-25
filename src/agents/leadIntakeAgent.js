@@ -53,6 +53,8 @@ function normalizeLead(record, config) {
     rating: base.rating ?? "",
     reviewCount: Number(base.reviewCount || 0),
     salesStrategy: clean(record.salesStrategy) || config.defaultSalesStrategy || "adaptive",
+    lastEngagement: clean(record.lastEngagement),
+    lastEngagementAt: clean(record.lastEngagementAt),
     ...qualification
   };
 }
