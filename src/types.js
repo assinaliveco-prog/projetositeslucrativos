@@ -41,8 +41,11 @@ export const LEAD_COLUMNS = [
   "reasons",
   "approvedForOutreach",
   "outreachConsent",
+  "salesStrategy",
   "source",
   "sourceUrl",
   "capturedAt",
   "status"
 ];
+
+export const SALES_STRATEGIES = ["direct", "call", "adaptive"];

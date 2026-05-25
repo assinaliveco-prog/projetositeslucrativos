@@ -30,3 +30,4 @@ Phase 3 - Sale Webhook and Site-Build Handoff
 |------|------|------|--------|
 | 2026-05-21 | gsd-new-project | Initialize and build local site sales automation | Complete |
 | 2026-05-21 | gsd-autonomous | Add review dashboard and complete local approval loop | Complete |
+| 2026-05-25 | gsd-quick | Apify provider + adaptive sales strategy + auto-delivery on approval | Complete |

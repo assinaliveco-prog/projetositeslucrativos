@@ -11,9 +11,16 @@ export async function dispatchLeads(leads, options) {
       continue;
     }
 
+    const strategy = normalizeStrategy(lead.salesStrategy);
     const payload = {
       event: "lead.approved",
       lead,
+      strategy: {
+        mode: strategy,
+        preferDirect: strategy === "direct" || strategy === "adaptive",
+        escalateToCallOn: strategy === "call" ? ["always"] : ["hesitation", "distrust", "price_objection", "requests_human"],
+        hint: strategyHint(strategy)
+      },
       meta: {
         source: "local-site-sales-automation",
         sentAt: new Date().toISOString()
@@ -82,4 +89,16 @@ export function signPayload(body, secret) {
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export function normalizeStrategy(value) {
+  const v = String(value || "").trim().toLowerCase();
+  if (v === "direct" || v === "call" || v === "adaptive") return v;
+  return "adaptive";
+}
+
+function strategyHint(strategy) {
+  if (strategy === "direct") return "Go straight for the close. Skip discovery call unless lead asks for it.";
+  if (strategy === "call") return "Always schedule a call before closing.";
+  return "Try direct close first. Only schedule a call if the lead shows hesitation, distrust, price objection, or asks to speak with a human.";
 }

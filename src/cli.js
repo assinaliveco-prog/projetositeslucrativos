@@ -28,6 +28,8 @@ try {
     console.log("Usage:");
     console.log("  node src/cli.js collect --input data/input/local-businesses.csv --out data/output/leads.csv");
     console.log("  node src/cli.js collect --provider google --query \"dentistas em Sao Paulo\" --out data/output/leads.csv");
+    console.log("  node src/cli.js collect --provider apify --apifyActorId compass~google-maps-scraper --apifyInput '{\"searchStringsArray\":[\"restaurantes em Curitiba\"],\"maxCrawledPlacesPerSearch\":50}'");
+    console.log("  node src/cli.js collect --provider apify --apifyDatasetId <dataset-id>");
     console.log("  node src/cli.js approve --leads data/output/leads.csv --ids lead_123 --consent true");
     console.log("  node src/cli.js dispatch --leads data/output/leads.csv --webhook https://example.com/bot --dry-run");
     process.exitCode = 1;

@@ -83,3 +83,51 @@ curl -X POST http://localhost:8787/site-briefs/<briefId>/approve \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
   -d "{\"reviewer\":\"LO\"}"
 ```
+
+## Apify Provider
+
+Collect leads from any Apify actor (e.g. `compass~google-maps-scraper`):
+
+```bash
+APIFY_TOKEN=apify_xxx \
+node src/cli.js collect --provider apify \
+  --apifyActorId compass~google-maps-scraper \
+  --apifyInput '{"searchStringsArray":["restaurantes em Curitiba"],"maxCrawledPlacesPerSearch":50}' \
+  --out data/output/leads.csv
+```
+
+Or fetch an existing dataset:
+
+```bash
+APIFY_TOKEN=apify_xxx \
+node src/cli.js collect --provider apify --apifyDatasetId <dataset-id>
+```
+
+## Sales Strategy
+
+Each lead carries a `salesStrategy` column. The outreach webhook payload includes a `strategy` block that tells your WhatsApp sales bot how to behave:
+
+- `direct` — bot pushes straight to close, no call
+- `call` — bot always schedules a discovery call before closing
+- `adaptive` (default) — bot tries direct close first and only escalates to a call if the lead shows hesitation, distrust, price objection, or asks to speak with a human
+
+Set the project-wide default via `DEFAULT_SALES_STRATEGY`. Override per lead by editing the CSV column.
+
+## Site Build and Auto-Delivery
+
+End-to-end automated flow (only the human approval gate is manual):
+
+1. Sale bot posts sale → `POST /webhooks/sale` → brief created (`pending_review`) → optional forward to `SITE_BUILDER_WEBHOOK_URL`.
+2. Your site builder generates the site, then posts back:
+
+   ```bash
+   curl -X POST http://localhost:8787/webhooks/site-built \
+     -H "Content-Type: application/json" \
+     -H "x-webhook-secret: $WEBHOOK_SECRET" \
+     -d "{\"briefId\":\"brief_xxx\",\"siteUrl\":\"https://built.example.com\",\"previewUrl\":\"https://preview.example.com\"}"
+   ```
+
+3. You review and approve the brief in the dashboard (or `POST /api/site-briefs/<id>/approve`).
+4. When the brief has both `status=approved` AND `siteUrl`, the server automatically POSTs the delivery payload to `CLIENT_DELIVERY_WEBHOOK_URL` (your client-facing WhatsApp bot) and marks the brief `delivered`.
+
+Disable auto-delivery with `AUTO_DELIVER_SITE=false`.

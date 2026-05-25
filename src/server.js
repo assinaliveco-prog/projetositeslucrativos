@@ -89,9 +89,29 @@ export function startServer(options = {}) {
         brief.status = "approved";
         brief.approvedAt = new Date().toISOString();
         brief.approvedBy = body.reviewer || "manual";
+        const delivery = await maybeDeliver(brief, runtime);
         const filePath = await saveSiteBrief(brief);
         await appendEvent({ type: "site_brief_approved", briefId: brief.id, reviewer: brief.approvedBy });
-        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status });
+        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, delivery });
+      }
+
+      if (req.method === "POST" && req.url === "/webhooks/site-built") {
+        assertAuthorized(req, runtime.webhookSecret);
+        const event = await readJson(req);
+        if (!event.briefId) {
+          return sendJson(res, 400, { ok: false, error: "briefId required" });
+        }
+        const brief = await readSiteBrief(event.briefId);
+        brief.siteUrl = event.siteUrl || brief.siteUrl || "";
+        brief.previewUrl = event.previewUrl || brief.previewUrl || "";
+        brief.builtAt = new Date().toISOString();
+        if (brief.status !== "approved") {
+          brief.status = "built_pending_approval";
+        }
+        const delivery = await maybeDeliver(brief, runtime);
+        const filePath = await saveSiteBrief(brief);
+        await appendEvent({ type: "site_built", briefId: brief.id, siteUrl: brief.siteUrl });
+        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status, delivery });
       }
 
       return sendJson(res, 404, { ok: false, error: "not_found" });
@@ -110,6 +130,38 @@ export function startServer(options = {}) {
 
 if (process.argv[1] && process.argv[1].endsWith("server.js")) {
   startServer();
+}
+
+async function maybeDeliver(brief, runtime) {
+  if (brief.deliveredAt) {
+    return { skipped: true, reason: "already_delivered" };
+  }
+  if (brief.status !== "approved") {
+    return { skipped: true, reason: "not_approved" };
+  }
+  if (!brief.siteUrl) {
+    return { skipped: true, reason: "site_not_built" };
+  }
+  if (!runtime.autoDeliverSite) {
+    return { skipped: true, reason: "auto_deliver_disabled" };
+  }
+  if (!runtime.clientDeliveryWebhookUrl) {
+    return { skipped: true, reason: "no_client_delivery_webhook" };
+  }
+  const payload = {
+    event: "site.deliver",
+    briefId: brief.id,
+    leadId: brief.leadId,
+    business: brief.business,
+    siteUrl: brief.siteUrl,
+    previewUrl: brief.previewUrl || "",
+    sale: brief.sale
+  };
+  const response = await postWebhook(runtime.clientDeliveryWebhookUrl, payload, runtime.webhookSecret);
+  brief.deliveredAt = new Date().toISOString();
+  brief.status = "delivered";
+  await appendEvent({ type: "site_delivered", briefId: brief.id, responseStatus: response.status });
+  return { delivered: true, responseStatus: response.status };
 }
 
 function assertAuthorized(req, secret) {

@@ -3,13 +3,19 @@ import { leadId } from "../id.js";
 import { qualifyBusiness } from "../scoring.js";
 import { collectFromSeedCsv } from "../providers/seedCsvProvider.js";
 import { collectFromGooglePlaces } from "../providers/googlePlacesProvider.js";
+import { collectFromApify } from "../providers/apifyProvider.js";
 
 export async function runLeadIntakeAgent(options = {}) {
   const config = getConfig(options);
   const provider = options.provider ?? "seed";
-  const rawRecords = provider === "google"
-    ? await collectFromGooglePlaces(config, options.query)
-    : await collectFromSeedCsv(options.input ?? "data/input/local-businesses.csv");
+  let rawRecords;
+  if (provider === "google") {
+    rawRecords = await collectFromGooglePlaces(config, options.query);
+  } else if (provider === "apify") {
+    rawRecords = await collectFromApify(config, options);
+  } else {
+    rawRecords = await collectFromSeedCsv(options.input ?? "data/input/local-businesses.csv");
+  }
 
   const leadsById = new Map();
   for (const record of rawRecords) {
@@ -46,6 +52,7 @@ function normalizeLead(record, config) {
     ...base,
     rating: base.rating ?? "",
     reviewCount: Number(base.reviewCount || 0),
+    salesStrategy: clean(record.salesStrategy) || config.defaultSalesStrategy || "adaptive",
     ...qualification
   };
 }

@@ -25,6 +25,10 @@ export function createSiteBrief(saleEvent, lead = {}) {
       soldPrice: saleEvent.soldPrice || "",
       notes: saleEvent.notes || ""
     },
+    siteUrl: "",
+    previewUrl: "",
+    builtAt: "",
+    deliveredAt: "",
     siteDirection: {
       goal: `Create a conversion-focused website for ${businessName}.`,
       pages: ["Home", "Servicos", "Sobre", "Contato"],
