@@ -3,116 +3,236 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Local Site Sales Automation</title>
+    <title>Lead Studio — Sites Lucrativos</title>
     <link rel="stylesheet" href="/assets/app.css" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%237c3aed'/%3E%3Ctext x='50' y='65' text-anchor='middle' font-family='system-ui' font-size='52' font-weight='800' fill='white'%3ELS%3C/text%3E%3C/svg%3E" />
   </head>
-  <body>
-    <main class="shell">
-      <aside class="rail" aria-label="Navegacao">
+  <body data-theme="dark">
+    <div class="app">
+      <aside class="sidebar">
         <div class="brand">
-          <span class="brand-mark">LS</span>
-          <div>
+          <div class="brand-mark">LS</div>
+          <div class="brand-text">
             <strong>Lead Studio</strong>
-            <small>site sales ops</small>
+            <small>Sites Lucrativos · v1</small>
           </div>
         </div>
-        <nav>
-          <a href="#leads">Leads</a>
-          <a href="#briefs">Briefs</a>
-          <a href="#events">Run</a>
+
+        <nav class="nav">
+          <a href="#dashboard" class="active" data-tab="dashboard">
+            <span class="ic">▦</span><span>Painel</span>
+          </a>
+          <a href="#leads" data-tab="leads">
+            <span class="ic">◉</span><span>Leads</span>
+            <span class="badge" id="navLeadCount">0</span>
+          </a>
+          <a href="#briefs" data-tab="briefs">
+            <span class="ic">◈</span><span>Briefs</span>
+            <span class="badge" id="navBriefCount">0</span>
+          </a>
+          <a href="#events" data-tab="events">
+            <span class="ic">≣</span><span>Eventos</span>
+          </a>
+          <a href="#settings" data-tab="settings">
+            <span class="ic">⚙</span><span>Config</span>
+          </a>
         </nav>
+
+        <div class="sidebar-foot">
+          <button id="themeToggle" class="ghost icon-btn" title="Alternar tema">◐</button>
+          <div class="live-dot" id="liveDot" title="Auto-refresh ativo">
+            <span></span>Live
+          </div>
+        </div>
       </aside>
 
-      <section class="workspace">
+      <main class="main">
         <header class="topbar">
           <div>
-            <p class="eyebrow">Automacao local</p>
-            <h1>Pipeline de venda de sites</h1>
+            <p class="eyebrow">Pipeline</p>
+            <h1 id="pageTitle">Painel</h1>
           </div>
           <div class="actions">
-            <button id="collectBtn" type="button">Coletar</button>
-            <button id="dryRunBtn" type="button" class="secondary">Dry-run webhook</button>
+            <button id="collectBtn" type="button">
+              <span class="ic">↻</span> Coletar leads
+            </button>
+            <button id="dryRunBtn" type="button" class="secondary">
+              Dry-run dispatch
+            </button>
           </div>
         </header>
 
-        <section class="metrics" aria-label="Resumo">
-          <article>
-            <span id="leadCount">0</span>
-            <small>leads</small>
-          </article>
-          <article>
-            <span id="candidateCount">0</span>
-            <small>candidatos</small>
-          </article>
-          <article>
-            <span id="approvedCount">0</span>
-            <small>aprovados</small>
-          </article>
-          <article>
-            <span id="briefCount">0</span>
-            <small>briefs</small>
-          </article>
-        </section>
-
-        <section class="panel" id="leads">
-          <div class="panel-head">
-            <div>
-              <p class="eyebrow">Review</p>
-              <h2>Leads qualificados</h2>
-            </div>
-            <label class="filter">
-              <span>Filtro</span>
-              <select id="leadFilter">
-                <option value="all">Todos</option>
-                <option value="candidate">Candidatos</option>
-                <option value="approved">Aprovados</option>
-                <option value="rejected">Rejeitados</option>
-              </select>
-            </label>
+        <!-- DASHBOARD TAB -->
+        <section class="tab" data-tab="dashboard">
+          <div class="kpi-grid">
+            <article class="kpi">
+              <div class="kpi-label">Leads totais</div>
+              <div class="kpi-value" id="kpiLeads">0</div>
+              <div class="kpi-sub"><span id="kpiCandidates">0</span> candidatos</div>
+            </article>
+            <article class="kpi">
+              <div class="kpi-label">Score médio</div>
+              <div class="kpi-value" id="kpiAvgScore">0</div>
+              <div class="kpi-sub">/ 100 oportunidade</div>
+            </article>
+            <article class="kpi">
+              <div class="kpi-label">Vendas fechadas</div>
+              <div class="kpi-value" id="kpiSold">0</div>
+              <div class="kpi-sub" id="kpiSoldDelta">0 leads</div>
+            </article>
+            <article class="kpi success">
+              <div class="kpi-label">Receita confirmada</div>
+              <div class="kpi-value" id="kpiRevenue">R$ 0</div>
+              <div class="kpi-sub" id="kpiRevenueSub">paga · <span id="kpiRevenuePending">R$ 0</span> pendente</div>
+            </article>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Empresa</th>
-                  <th>Cidade</th>
-                  <th>Site</th>
-                  <th>Rep.</th>
-                  <th>Score</th>
-                  <th>Estrategia</th>
-                  <th>Status</th>
-                  <th>Engajamento</th>
-                  <th>Acoes</th>
-                </tr>
-              </thead>
-              <tbody id="leadRows"></tbody>
-            </table>
-          </div>
-        </section>
 
-        <section class="split">
-          <article class="panel" id="briefs">
-            <div class="panel-head">
+          <div class="grid-2">
+            <section class="card">
+              <header class="card-head">
+                <div>
+                  <p class="eyebrow">Funil</p>
+                  <h2>Conversão</h2>
+                </div>
+              </header>
+              <div class="funnel" id="funnelView"></div>
+            </section>
+
+            <section class="card">
+              <header class="card-head">
+                <div>
+                  <p class="eyebrow">Distribuição</p>
+                  <h2>Fontes & Estratégias</h2>
+                </div>
+              </header>
+              <div class="bars" id="sourcesBars"></div>
+              <div class="bars" id="strategiesBars"></div>
+            </section>
+          </div>
+
+          <section class="card">
+            <header class="card-head">
               <div>
-                <p class="eyebrow">Pos-venda</p>
+                <p class="eyebrow">Tempo real</p>
+                <h2>Atividade recente</h2>
+              </div>
+              <span class="meta" id="eventsCount">0 eventos</span>
+            </header>
+            <div class="timeline" id="timeline"></div>
+          </section>
+        </section>
+
+        <!-- LEADS TAB -->
+        <section class="tab hidden" data-tab="leads">
+          <section class="card">
+            <header class="card-head">
+              <div>
+                <p class="eyebrow">Review</p>
+                <h2>Leads qualificados</h2>
+              </div>
+              <label class="filter">
+                <span>Filtro</span>
+                <select id="leadFilter">
+                  <option value="all">Todos</option>
+                  <option value="candidate">Candidatos</option>
+                  <option value="approved">Aprovados</option>
+                  <option value="in_conversation">Em conversa</option>
+                  <option value="sold">Vendidos</option>
+                  <option value="rejected">Rejeitados</option>
+                </select>
+              </label>
+            </header>
+            <div class="table-wrap">
+              <table class="leads-table">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    <th>Cidade</th>
+                    <th>Site</th>
+                    <th>Rep.</th>
+                    <th>Score</th>
+                    <th>Estratégia</th>
+                    <th>Status</th>
+                    <th>Engajamento</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="leadRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <!-- BRIEFS TAB -->
+        <section class="tab hidden" data-tab="briefs">
+          <section class="card">
+            <header class="card-head">
+              <div>
+                <p class="eyebrow">Pós-venda</p>
                 <h2>Briefs de site</h2>
               </div>
-            </div>
-            <div id="briefList" class="brief-list"></div>
-          </article>
-
-          <article class="panel" id="events">
-            <div class="panel-head">
-              <div>
-                <p class="eyebrow">Saida</p>
-                <h2>Ultima execucao</h2>
+            </header>
+            <div class="kanban" id="kanban">
+              <div class="lane" data-status="awaiting_payment">
+                <h3>Aguardando pgto</h3>
+                <div class="lane-body" id="laneAwaitingPayment"></div>
+              </div>
+              <div class="lane" data-status="pending_review">
+                <h3>Em revisão</h3>
+                <div class="lane-body" id="lanePendingReview"></div>
+              </div>
+              <div class="lane" data-status="built_pending_approval">
+                <h3>Site pronto · aprovar</h3>
+                <div class="lane-body" id="laneBuiltPending"></div>
+              </div>
+              <div class="lane" data-status="approved">
+                <h3>Aprovado</h3>
+                <div class="lane-body" id="laneApproved"></div>
+              </div>
+              <div class="lane" data-status="delivered">
+                <h3>Entregue</h3>
+                <div class="lane-body" id="laneDelivered"></div>
               </div>
             </div>
-            <pre id="runLog">Aguardando comando.</pre>
-          </article>
+          </section>
         </section>
-      </section>
-    </main>
+
+        <!-- EVENTS TAB -->
+        <section class="tab hidden" data-tab="events">
+          <section class="card">
+            <header class="card-head">
+              <div>
+                <p class="eyebrow">Logs</p>
+                <h2>Todos os eventos</h2>
+              </div>
+              <button class="ghost" id="copyEventsBtn">Copiar JSON</button>
+            </header>
+            <pre id="runLog">Carregando…</pre>
+          </section>
+        </section>
+
+        <!-- SETTINGS TAB -->
+        <section class="tab hidden" data-tab="settings">
+          <section class="card">
+            <header class="card-head">
+              <div>
+                <p class="eyebrow">Pipeline</p>
+                <h2>Endpoints</h2>
+              </div>
+            </header>
+            <div class="cfg">
+              <div class="cfg-row"><code>POST /webhooks/sale</code><span>Entrada vendas (do seu bot WA)</span></div>
+              <div class="cfg-row"><code>POST /webhooks/payment</code><span>Confirma pgto, libera builder</span></div>
+              <div class="cfg-row"><code>POST /webhooks/wa-status</code><span>Engajamento (sent/delivered/read/replied/sold/lost)</span></div>
+              <div class="cfg-row"><code>POST /webhooks/site-built</code><span>Builder externo notifica site pronto</span></div>
+              <div class="cfg-row"><code>GET /sites/&lt;briefId&gt;/index.html</code><span>Preview site gerado</span></div>
+              <div class="cfg-row"><code>POST /api/site-briefs/:id/build</code><span>Trigger build local manual</span></div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+    <div id="toast" class="toast hidden"></div>
     <script type="module" src="/assets/app.js"></script>
   </body>
 </html>

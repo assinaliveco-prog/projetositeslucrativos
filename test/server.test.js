@@ -10,7 +10,7 @@ test("serves dashboard and core APIs", async () => {
   try {
     const home = await fetch(`http://localhost:${port}/`);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /Pipeline de venda de sites/);
+    assert.match(await home.text(), /Lead Studio/);
 
     const leads = await fetch(`http://localhost:${port}/api/leads`);
     assert.equal(leads.status, 200);

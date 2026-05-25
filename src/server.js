@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { getConfig } from "./config.js";
+import { readFile as fsRead } from "node:fs/promises";
 import { collectPipeline, dispatchPipeline } from "./pipeline.js";
 import { createSiteBrief } from "./siteBrief.js";
 import { appendEvent, listSiteBriefs, loadLeadsCsv, readSiteBrief, saveSiteBrief, updateLead } from "./storage.js";
@@ -64,6 +65,17 @@ export function startServer(options = {}) {
       if (req.method === "GET" && url.pathname === "/api/site-briefs") {
         const briefs = await listSiteBriefs();
         return sendJson(res, 200, { ok: true, briefs });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/stats") {
+        const stats = await computeStats();
+        return sendJson(res, 200, { ok: true, ...stats });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/events") {
+        const limit = Number(url.searchParams.get("limit") || 50);
+        const events = await readRecentEvents(limit);
+        return sendJson(res, 200, { ok: true, events });
       }
 
       if (req.method === "POST" && req.url === "/webhooks/sale") {
@@ -193,6 +205,64 @@ export function startServer(options = {}) {
 
 if (process.argv[1] && process.argv[1].endsWith("server.js")) {
   startServer();
+}
+
+async function computeStats() {
+  const leads = await loadLeadsCsv("data/output/leads.csv").catch(() => []);
+  const briefs = await listSiteBriefs().catch(() => []);
+  const boolish = (v) => String(v).toLowerCase() === "true" || v === true;
+
+  const total = leads.length;
+  const candidates = leads.filter((l) => l.status === "candidate" || l.status === "outreach_sent" || l.status === "outreach_delivered" || l.status === "outreach_read" || l.status === "in_conversation").length;
+  const approved = leads.filter((l) => boolish(l.approvedForOutreach)).length;
+  const replied = leads.filter((l) => ["in_conversation", "call_scheduled", "sold"].includes(l.status)).length;
+  const sold = leads.filter((l) => l.status === "sold").length;
+  const lost = leads.filter((l) => l.status === "lost" || l.status === "opted_out").length;
+
+  const scores = leads.map((l) => Number(l.opportunityScore || 0)).filter((n) => !Number.isNaN(n));
+  const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+
+  const briefStatus = briefs.reduce((acc, b) => {
+    const k = b.status || "unknown";
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+  const totalSales = briefs.reduce((sum, b) => sum + Number(b.sale?.soldPrice || 0), 0);
+  const paidSales = briefs.filter((b) => b.sale?.paymentConfirmed).reduce((sum, b) => sum + Number(b.sale?.soldPrice || 0), 0);
+  const delivered = briefs.filter((b) => b.deliveredAt).length;
+
+  const sourceCounts = leads.reduce((acc, l) => {
+    const k = l.source || "unknown";
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+  const strategyCounts = leads.reduce((acc, l) => {
+    const k = (l.salesStrategy || "adaptive").toLowerCase();
+    acc[k] = (acc[k] || 0) + 1;
+    return acc;
+  }, {});
+
+  return {
+    funnel: { total, candidates, approved, replied, sold, lost },
+    avgScore,
+    briefs: { total: briefs.length, byStatus: briefStatus, delivered },
+    revenue: { total: totalSales, paid: paidSales },
+    sources: sourceCounts,
+    strategies: strategyCounts
+  };
+}
+
+async function readRecentEvents(limit = 50) {
+  try {
+    const raw = await fsRead("data/output/events.jsonl", "utf8");
+    const lines = raw.trim().split(/\r?\n/).filter(Boolean);
+    return lines.slice(-limit).reverse().map((line) => {
+      try { return JSON.parse(line); } catch { return { type: "parse_error", line }; }
+    });
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
 }
 
 async function autoBuild(brief, runtime) {
