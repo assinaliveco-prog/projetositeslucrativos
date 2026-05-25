@@ -1,0 +1,16 @@
+{
+  "name": "local-site-sales-automation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "collect": "node src/cli.js collect --input data/input/local-businesses.csv --out data/output/leads.csv",
+    "dispatch:dry": "node src/cli.js dispatch --leads data/output/leads.csv --dry-run",
+    "dashboard": "node src/server.js",
+    "server": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

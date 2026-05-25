@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/output/*.csv
+data/output/*.log
+data/output/*.png
+data/output/events.jsonl
+data/output/site-briefs/*.json
+!data/output/.gitkeep
+!data/output/site-briefs/.gitkeep

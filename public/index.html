@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local Site Sales Automation</title>
+    <link rel="stylesheet" href="/assets/app.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <aside class="rail" aria-label="Navegacao">
+        <div class="brand">
+          <span class="brand-mark">LS</span>
+          <div>
+            <strong>Lead Studio</strong>
+            <small>site sales ops</small>
+          </div>
+        </div>
+        <nav>
+          <a href="#leads">Leads</a>
+          <a href="#briefs">Briefs</a>
+          <a href="#events">Run</a>
+        </nav>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Automacao local</p>
+            <h1>Pipeline de venda de sites</h1>
+          </div>
+          <div class="actions">
+            <button id="collectBtn" type="button">Coletar</button>
+            <button id="dryRunBtn" type="button" class="secondary">Dry-run webhook</button>
+          </div>
+        </header>
+
+        <section class="metrics" aria-label="Resumo">
+          <article>
+            <span id="leadCount">0</span>
+            <small>leads</small>
+          </article>
+          <article>
+            <span id="candidateCount">0</span>
+            <small>candidatos</small>
+          </article>
+          <article>
+            <span id="approvedCount">0</span>
+            <small>aprovados</small>
+          </article>
+          <article>
+            <span id="briefCount">0</span>
+            <small>briefs</small>
+          </article>
+        </section>
+
+        <section class="panel" id="leads">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Review</p>
+              <h2>Leads qualificados</h2>
+            </div>
+            <label class="filter">
+              <span>Filtro</span>
+              <select id="leadFilter">
+                <option value="all">Todos</option>
+                <option value="candidate">Candidatos</option>
+                <option value="approved">Aprovados</option>
+                <option value="rejected">Rejeitados</option>
+              </select>
+            </label>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Empresa</th>
+                  <th>Cidade</th>
+                  <th>Site</th>
+                  <th>Rep.</th>
+                  <th>Score</th>
+                  <th>Status</th>
+                  <th>Acoes</th>
+                </tr>
+              </thead>
+              <tbody id="leadRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="split">
+          <article class="panel" id="briefs">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Pos-venda</p>
+                <h2>Briefs de site</h2>
+              </div>
+            </div>
+            <div id="briefList" class="brief-list"></div>
+          </article>
+
+          <article class="panel" id="events">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Saida</p>
+                <h2>Ultima execucao</h2>
+              </div>
+            </div>
+            <pre id="runLog">Aguardando comando.</pre>
+          </article>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="/assets/app.js"></script>
+  </body>
+</html>

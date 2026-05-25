@@ -1,0 +1,153 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join } from "node:path";
+import { getConfig } from "./config.js";
+import { collectPipeline, dispatchPipeline } from "./pipeline.js";
+import { createSiteBrief } from "./siteBrief.js";
+import { appendEvent, listSiteBriefs, loadLeadsCsv, readSiteBrief, saveSiteBrief, updateLead } from "./storage.js";
+import { postWebhook } from "./webhooks.js";
+
+const config = getConfig();
+
+export function startServer(options = {}) {
+  const runtime = { ...config, ...options };
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+
+      if (req.method === "GET" && req.url === "/health") {
+        return sendJson(res, 200, { ok: true, service: "local-site-sales-automation" });
+      }
+
+      if (req.method === "GET" && url.pathname === "/") {
+        return sendStatic(res, "public/index.html");
+      }
+
+      if (req.method === "GET" && url.pathname.startsWith("/assets/")) {
+        return sendStatic(res, join("public", url.pathname));
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/leads") {
+        const leads = await loadLeadsCsv("data/output/leads.csv");
+        return sendJson(res, 200, { ok: true, leads });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/collect") {
+        const result = await collectPipeline({ out: "data/output/leads.csv" });
+        return sendJson(res, 200, { ok: true, count: result.leads.length, leads: result.leads });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/dispatch/dry-run") {
+        const results = await dispatchPipeline({ leads: "data/output/leads.csv", dryRun: true });
+        return sendJson(res, 200, { ok: true, results });
+      }
+
+      const leadActionMatch = url.pathname.match(/^\/api\/leads\/([^/]+)\/(approve|reject)$/);
+      if (req.method === "POST" && leadActionMatch) {
+        const body = await readJson(req);
+        const action = leadActionMatch[2];
+        const patch = action === "approve"
+          ? { approvedForOutreach: true, outreachConsent: Boolean(body.consent), status: "approved_for_outreach" }
+          : { approvedForOutreach: false, outreachConsent: false, status: "rejected" };
+        const lead = await updateLead("data/output/leads.csv", leadActionMatch[1], patch);
+        await appendEvent({ type: `lead_${action}`, leadId: lead.id });
+        return sendJson(res, 200, { ok: true, lead });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/site-briefs") {
+        const briefs = await listSiteBriefs();
+        return sendJson(res, 200, { ok: true, briefs });
+      }
+
+      if (req.method === "POST" && req.url === "/webhooks/sale") {
+        assertAuthorized(req, runtime.webhookSecret);
+        const saleEvent = await readJson(req);
+        const brief = createSiteBrief(saleEvent, saleEvent.lead || {});
+        const filePath = await saveSiteBrief(brief);
+        await appendEvent({ type: "sale_received", leadId: brief.leadId, briefId: brief.id });
+
+        let forwarded = false;
+        if (runtime.siteBuilderWebhookUrl) {
+          await postWebhook(runtime.siteBuilderWebhookUrl, {
+            event: "site_brief.created",
+            brief
+          }, runtime.webhookSecret);
+          forwarded = true;
+          await appendEvent({ type: "site_builder_forwarded", briefId: brief.id });
+        }
+
+        return sendJson(res, 201, { ok: true, briefId: brief.id, filePath, status: brief.status, forwarded });
+      }
+
+      const approveMatch = url.pathname.match(/^\/(?:api\/)?site-briefs\/([^/]+)\/approve$/);
+      if (req.method === "POST" && approveMatch) {
+        if (!url.pathname.startsWith("/api/")) {
+          assertAuthorized(req, runtime.webhookSecret);
+        }
+        const body = await readJson(req);
+        const brief = await readSiteBrief(approveMatch[1]);
+        brief.status = "approved";
+        brief.approvedAt = new Date().toISOString();
+        brief.approvedBy = body.reviewer || "manual";
+        const filePath = await saveSiteBrief(brief);
+        await appendEvent({ type: "site_brief_approved", briefId: brief.id, reviewer: brief.approvedBy });
+        return sendJson(res, 200, { ok: true, briefId: brief.id, filePath, status: brief.status });
+      }
+
+      return sendJson(res, 404, { ok: false, error: "not_found" });
+    } catch (error) {
+      return sendJson(res, error.statusCode || 500, { ok: false, error: error.message });
+    }
+  });
+
+  server.listen(runtime.port, () => {
+    const address = server.address();
+    const port = typeof address === "object" && address ? address.port : runtime.port;
+    console.log(`Automation server listening on http://localhost:${port}`);
+  });
+  return server;
+}
+
+if (process.argv[1] && process.argv[1].endsWith("server.js")) {
+  startServer();
+}
+
+function assertAuthorized(req, secret) {
+  if (!secret) return;
+  const provided = req.headers["x-webhook-secret"] || req.headers.authorization?.replace(/^Bearer\s+/i, "");
+  if (provided !== secret) {
+    const error = new Error("unauthorized");
+    error.statusCode = 401;
+    throw error;
+  }
+}
+
+async function readJson(req) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const raw = Buffer.concat(chunks).toString("utf8") || "{}";
+  return JSON.parse(raw);
+}
+
+function sendJson(res, status, payload) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(payload, null, 2));
+}
+
+async function sendStatic(res, filePath) {
+  const safePath = filePath.replace(/^[/\\]+/, "");
+  if (safePath.includes("..")) {
+    return sendJson(res, 400, { ok: false, error: "invalid_path" });
+  }
+  const raw = await readFile(safePath);
+  res.writeHead(200, { "Content-Type": contentType(safePath) });
+  res.end(raw);
+}
+
+function contentType(filePath) {
+  const extension = extname(filePath);
+  if (extension === ".html") return "text/html; charset=utf-8";
+  if (extension === ".css") return "text/css; charset=utf-8";
+  if (extension === ".js") return "text/javascript; charset=utf-8";
+  return "application/octet-stream";
+}

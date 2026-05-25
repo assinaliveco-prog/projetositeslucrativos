@@ -1,0 +1,41 @@
+{
+  "workflow": {
+    "mode": "yolo",
+    "granularity": "standard",
+    "parallel": true,
+    "text_mode": true
+  },
+  "git": {
+    "commit_docs": true
+  },
+  "agents": {
+    "research": true,
+    "plan_check": true,
+    "verifier": true,
+    "model_profile": "balanced"
+  },
+  "ship": {
+    "pr_body_sections": [
+      {
+        "id": "acceptance",
+        "label": "User Stories & Acceptance Criteria",
+        "enabled": true
+      },
+      {
+        "id": "risks",
+        "label": "Risks & Dependencies",
+        "enabled": true
+      },
+      {
+        "id": "release",
+        "label": "Success Metrics & Release Criteria",
+        "enabled": true
+      },
+      {
+        "id": "approval",
+        "label": "Stakeholder Review & Approval",
+        "enabled": true
+      }
+    ]
+  }
+}

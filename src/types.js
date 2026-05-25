@@ -1,0 +1,48 @@
+/**
+ * @typedef {Object} Lead
+ * @property {string} id
+ * @property {string} businessName
+ * @property {string} category
+ * @property {string} city
+ * @property {string} address
+ * @property {string} phone
+ * @property {string} email
+ * @property {string} website
+ * @property {string} googleMapsUri
+ * @property {number|null} rating
+ * @property {number} reviewCount
+ * @property {string} websiteStatus
+ * @property {string} reputationTier
+ * @property {number} opportunityScore
+ * @property {string} reasons
+ * @property {boolean} approvedForOutreach
+ * @property {boolean} outreachConsent
+ * @property {string} source
+ * @property {string} sourceUrl
+ * @property {string} capturedAt
+ * @property {string} status
+ */
+
+export const LEAD_COLUMNS = [
+  "id",
+  "businessName",
+  "category",
+  "city",
+  "address",
+  "phone",
+  "email",
+  "website",
+  "googleMapsUri",
+  "rating",
+  "reviewCount",
+  "websiteStatus",
+  "reputationTier",
+  "opportunityScore",
+  "reasons",
+  "approvedForOutreach",
+  "outreachConsent",
+  "source",
+  "sourceUrl",
+  "capturedAt",
+  "status"
+];

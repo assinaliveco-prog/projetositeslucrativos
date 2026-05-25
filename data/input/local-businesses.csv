@@ -1,0 +1,4 @@
+businessName,category,city,address,phone,email,website,rating,reviewCount,outreachConsent,sourceUrl
+Clinica Sorriso Alto,Dentista,Sao Paulo,"Rua Augusta, 1200",+5511999990001,contato@sorrisoalto.example,,4.4,18,false,manual_seed
+Oficina Moto Norte,Oficina,Sao Paulo,"Av. Cruzeiro do Sul, 441",+5511988880002,,http://motonorte.example,4.1,7,false,manual_seed
+Bella Massa Pizzaria,Restaurante,Campinas,"Rua Barao de Jaguara, 87",+5511977770003,comercial@bellamassa.example,,3.8,31,false,manual_seed
