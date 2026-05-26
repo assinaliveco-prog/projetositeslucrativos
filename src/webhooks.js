@@ -69,6 +69,7 @@ export async function postWebhook(url, payload, secret = "") {
     "Content-Type": "application/json"
   };
   if (secret) {
+    headers["x-webhook-secret"] = secret;
     headers["x-automation-signature"] = signPayload(body, secret);
   }
 
