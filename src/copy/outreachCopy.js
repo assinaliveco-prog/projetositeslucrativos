@@ -1,7 +1,8 @@
 import { loadCampaign } from "../campaign/campaign.js";
 
-const DEFAULT_MODEL_ANTHROPIC = "claude-haiku-4-5-20251001";
+const DEFAULT_MODEL_ANTHROPIC = "claude-haiku-4-5";
 const DEFAULT_MODEL_OPENAI = "gpt-4o-mini";
+const DEFAULT_ANTHROPIC_BASE = "https://api.anthropic.com";
 
 export async function generateOutreachCopy(lead, config = {}) {
   const campaign = config.campaign || await loadCampaign();
@@ -102,7 +103,8 @@ Escreva a mensagem de WhatsApp que será enviada AGORA para esse lead. Aplique 1
 async function callAnthropic(prompt, config) {
   const apiKey = config.anthropicApiKey || process.env.ANTHROPIC_API_KEY;
   const model = config.anthropicModel || process.env.ANTHROPIC_MODEL || DEFAULT_MODEL_ANTHROPIC;
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const base = (config.anthropicBaseUrl || process.env.ANTHROPIC_BASE_URL || DEFAULT_ANTHROPIC_BASE).replace(/\/+$/, "");
+  const response = await fetch(`${base}/v1/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -111,7 +113,7 @@ async function callAnthropic(prompt, config) {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 500,
+      max_tokens: 1200,
       messages: [{ role: "user", content: prompt }]
     })
   });

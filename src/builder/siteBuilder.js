@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const DEFAULT_MODEL_ANTHROPIC = "claude-haiku-4-5-20251001";
+const DEFAULT_MODEL_ANTHROPIC = "claude-haiku-4-5";
 const DEFAULT_MODEL_OPENAI = "gpt-4o-mini";
+const DEFAULT_ANTHROPIC_BASE = "https://api.anthropic.com";
 
 export async function buildSiteFromBrief(brief, options = {}) {
   const outDir = options.outDir || `data/output/sites/${brief.id}`;
@@ -122,7 +123,8 @@ Regras:
 async function callAnthropic(prompt, options) {
   const apiKey = options.anthropicApiKey || process.env.ANTHROPIC_API_KEY;
   const model = options.anthropicModel || process.env.ANTHROPIC_MODEL || DEFAULT_MODEL_ANTHROPIC;
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
+  const base = (options.anthropicBaseUrl || process.env.ANTHROPIC_BASE_URL || DEFAULT_ANTHROPIC_BASE).replace(/\/+$/, "");
+  const response = await fetch(`${base}/v1/messages`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
