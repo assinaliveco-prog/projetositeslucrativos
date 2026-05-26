@@ -1,222 +1,341 @@
-# Local Site Sales Automation
+# Projeto Sites Lucrativos — Lead Studio
 
-Automation for finding local businesses that may need better websites, scoring them, exporting reviewable CSV leads, and moving approved leads through webhook-based sales/site-generation bots.
+Sistema que coleta empresas locais, qualifica, dispara para um bot de vendas WhatsApp, gera site automático no interesse do lead, entrega oficialmente quando aprovado e pago.
 
-## What It Does
+> **Para o dev do bot:** vai direto para [Integração Bot](#integração-bot) abaixo. Toda a especificação de webhooks, payloads e fluxo está pronta.
 
-1. Collects business candidates from `data/input/local-businesses.csv`.
-2. Optionally enriches with Google Places Text Search when `GOOGLE_PLACES_API_KEY` is set.
-3. Scores each business for website opportunity and reputation/contact fit.
-4. Writes `data/output/leads.csv` for review.
-5. Dispatches only approved and eligible leads to `OUTREACH_WEBHOOK_URL`.
-6. Receives sale events at `POST /webhooks/sale`.
-7. Creates a pending site-build brief and optionally forwards it to `SITE_BUILDER_WEBHOOK_URL`.
+---
 
-The Google provider uses the official Places API Text Search endpoint documented by Google: https://developers.google.com/maps/documentation/places/web-service/text-search
+## Visão geral
 
-## Commands
-
-```bash
-npm run collect
-npm run dispatch:dry
-npm run dashboard
-npm run server
-npm test
+```
+Lead Studio (este repo)                      Sharkbot (seu repo)
+─────────────────────────                    ────────────────────
+Apify scrape → score                                  │
+       → leads.csv                                    │
+       → POST /lead-studio/leads ───────────────────► │
+                                                      │ bot conversa WA
+                                                      │
+       ◄── POST /webhooks/wa-status ─────────────────│ (sent/read/replied)
+                                                      │
+       ◄── POST /webhooks/interest ──────────────────│ (interesse detectado)
+       → gera site demo automático                    │
+       → retorna siteUrl ───────────────────────────► │ envia URL pro lead
+                                                      │
+       ◄── POST /webhooks/sale ──────────────────────│ (lead aceitou)
+       ◄── POST /webhooks/payment ───────────────────│ (PIX confirmado)
+       → owner aprova no painel
+       → POST /lead-studio/site-deliver ────────────► │ envia site ao cliente
+                                                      ▼
+                                                  Cliente recebe WA com link
 ```
 
-## Dashboard
+Resumo: tudo automático **exceto** a aprovação humana do site antes da entrega final.
 
-Run:
+---
+
+## Stack
+
+- Node 20+ (sem framework, apenas `http` nativo + `fetch`)
+- HTML/CSS/JS vanilla no dashboard (sem build)
+- Persistência em CSV/JSON files (escala até ~10k leads)
+- LLM via Anthropic API (ou proxy compatível como AIBee) — opcional
+
+---
+
+## Setup rápido
 
 ```bash
-npm run dashboard
+git clone https://github.com/<seu-user>/projetositeslucrativos
+cd projetositeslucrativos
+cp .env.example .env
+# edita .env (ver seção Variáveis abaixo)
+npm test         # 25/25 verde
+npm run dashboard  # http://localhost:8787
 ```
 
-Open `http://localhost:8787`.
+---
 
-The dashboard lets you review scored leads, approve or reject outreach, run dry-run dispatches, review site briefs created from sales, and approve briefs before final handoff.
-
-Direct CLI:
+## Variáveis (.env)
 
 ```bash
-node src/cli.js collect --input data/input/local-businesses.csv --out data/output/leads.csv
-node src/cli.js collect --provider google --query "restaurantes em Curitiba" --out data/output/leads.csv
-node src/cli.js approve --leads data/output/leads.csv --ids lead_123 --consent true
-node src/cli.js dispatch --leads data/output/leads.csv --webhook https://example.com/bot --dry-run
-node src/cli.js dispatch --leads data/output/leads.csv --webhook https://example.com/bot
+# Scraping
+APIFY_TOKEN=apify_xxx
+APIFY_ACTOR_ID=compass~google-maps-scraper
+APIFY_INPUT={"searchStringsArray":["padarias em Maringa"],"maxCrawledPlacesPerSearch":50}
+
+# Webhooks bidirecionais com o bot WA
+OUTREACH_WEBHOOK_URL=https://seu-bot/lead-studio/leads
+CLIENT_DELIVERY_WEBHOOK_URL=https://seu-bot/lead-studio/site-deliver
+WEBHOOK_SECRET=segredo_compartilhado_32_chars
+
+# Site builder
+AUTO_BUILD_SITE=true
+PUBLIC_BASE_URL=https://seu-dominio
+AUTO_DELIVER_SITE=true
+
+# IA copy + site (opcional; sem ela usa template determinístico)
+ANTHROPIC_API_KEY=sk-ant-api03-xxx
+ANTHROPIC_BASE_URL=https://api.anthropic.com   # ou proxy AIBee: https://api.aibee.cloud
+ANTHROPIC_MODEL=claude-haiku-4-5
+
+# Dashboard
+PORT=8787
+DASHBOARD_TOKEN=             # vazio = público (dev); set em prod
+DEFAULT_SALES_STRATEGY=adaptive
+MIN_OPPORTUNITY_SCORE=60
 ```
 
-## Outreach Gate
+---
 
-Dispatch is intentionally gated:
+## Integração Bot
 
-- `approvedForOutreach` must be `true`.
-- `outreachConsent` must be `true`, unless `ALLOW_MANUAL_OUTREACH=true`.
-- `opportunityScore` must be at least `MIN_OPPORTUNITY_SCORE`.
+**Especificação completa:** [`docs/BOT-INTEGRATION-V2.md`](./docs/BOT-INTEGRATION-V2.md)
 
-This keeps the pipeline useful for sales without turning it into an accidental spam sender.
+### Auth em todos os endpoints
 
-## Sale Webhook
-
-Start the server:
-
-```bash
-npm run server
+```
+header: x-webhook-secret: ${WEBHOOK_SECRET}
+header: x-automation-signature: sha256=<hmac body>   (opcional validar)
 ```
 
-Send a sale event:
+Lead Studio valida `x-webhook-secret` via `===`. Falha = 401.
+
+### Endpoints que SEU bot precisa CHAMAR no Lead Studio
+
+| Endpoint | Quando disparar | Resposta |
+|---|---|---|
+| `POST /webhooks/interest` | lead pediu exemplo/preço/quer ver | `{ briefId, siteUrl, status: "interested" }` |
+| `POST /webhooks/sale` | lead aceitou comprar | `{ briefId, status: "awaiting_payment" \| "paid" }` |
+| `POST /webhooks/payment` | pagamento confirmou | `{ briefId, status: "paid" }` |
+| `POST /webhooks/wa-status` | a cada mudança de estado WA | `{ ok: true }` |
+
+### Endpoint que SEU bot precisa IMPLEMENTAR
+
+| Endpoint | Quando Lead Studio chama | Comportamento |
+|---|---|---|
+| `POST /lead-studio/leads` | lead aprovado para outreach | Mandar opener WA usando `payload.copy.whatsappOpener` |
+| `POST /lead-studio/site-deliver` | owner aprovou site após pagamento | Mandar link `payload.siteUrl` ao cliente no WhatsApp |
+
+### Exemplo: fluxo completo de 1 lead
 
 ```bash
-curl -X POST http://localhost:8787/webhooks/sale \
+# 1. Lead Studio manda lead pro bot
+curl -X POST https://seu-bot/lead-studio/leads \
   -H "Content-Type: application/json" \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d "{\"leadId\":\"lead_123\",\"package\":\"basic\",\"soldPrice\":1200,\"notes\":\"Cliente quer site simples\"}"
-```
+  -d '{
+    "event":"lead.approved",
+    "lead":{"id":"lead_abc","businessName":"Padaria do João","phone":"+5544997591286","city":"Maringá","category":"padaria","websiteStatus":"missing","reputationTier":"fair","opportunityScore":87,"salesStrategy":"adaptive"},
+    "strategy":{"mode":"adaptive","escalateToCallOn":["hesitation","distrust","price_objection","requests_human"]},
+    "copy":{"whatsappOpener":"Oi, vi a Padaria do João em Maringá no Google e percebi que vocês ainda não têm site..."}
+  }'
+# → 200 { "ok": true, "leadId": "lead_abc" }
+# Bot dispara opener via Evolution/Twilio/etc
 
-The server writes a pending brief to `data/output/site-briefs/`.
-
-Approve a brief:
-
-```bash
-curl -X POST http://localhost:8787/site-briefs/<briefId>/approve \
-  -H "Content-Type: application/json" \
+# 2. Bot dispara status sent
+curl -X POST $LEAD_STUDIO_BASE_URL/webhooks/wa-status \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d "{\"reviewer\":\"LO\"}"
-```
+  -d '{"leadId":"lead_abc","status":"sent"}'
 
-## Apify Provider
-
-Collect leads from any Apify actor (e.g. `compass~google-maps-scraper`):
-
-```bash
-APIFY_TOKEN=apify_xxx \
-node src/cli.js collect --provider apify \
-  --apifyActorId compass~google-maps-scraper \
-  --apifyInput '{"searchStringsArray":["restaurantes em Curitiba"],"maxCrawledPlacesPerSearch":50}' \
-  --out data/output/leads.csv
-```
-
-Or fetch an existing dataset:
-
-```bash
-APIFY_TOKEN=apify_xxx \
-node src/cli.js collect --provider apify --apifyDatasetId <dataset-id>
-```
-
-## Sales Strategy
-
-Each lead carries a `salesStrategy` column. The outreach webhook payload includes a `strategy` block that tells your WhatsApp sales bot how to behave:
-
-- `direct` — bot pushes straight to close, no call
-- `call` — bot always schedules a discovery call before closing
-- `adaptive` (default) — bot tries direct close first and only escalates to a call if the lead shows hesitation, distrust, price objection, or asks to speak with a human
-
-Set the project-wide default via `DEFAULT_SALES_STRATEGY`. Override per lead by editing the CSV column.
-
-## Site Build and Auto-Delivery
-
-End-to-end automated flow (only the human approval gate is manual):
-
-1. Sale bot posts sale → `POST /webhooks/sale` → brief created (`pending_review`) → optional forward to `SITE_BUILDER_WEBHOOK_URL`.
-2. Your site builder generates the site, then posts back:
-
-   ```bash
-   curl -X POST http://localhost:8787/webhooks/site-built \
-     -H "Content-Type: application/json" \
-     -H "x-webhook-secret: $WEBHOOK_SECRET" \
-     -d "{\"briefId\":\"brief_xxx\",\"siteUrl\":\"https://built.example.com\",\"previewUrl\":\"https://preview.example.com\"}"
-   ```
-
-3. You review and approve the brief in the dashboard (or `POST /api/site-briefs/<id>/approve`).
-4. When the brief has both `status=approved` AND `siteUrl`, the server automatically POSTs the delivery payload to `CLIENT_DELIVERY_WEBHOOK_URL` (your client-facing WhatsApp bot) and marks the brief `delivered`.
-
-Disable auto-delivery with `AUTO_DELIVER_SITE=false`.
-
-## AI Outreach Copy
-
-`src/copy/outreachCopy.js` generates a tailored WhatsApp opener per lead. It's automatically attached to every outreach webhook payload as `copy.whatsappOpener` (plus `followUp` and `voicemail`). Provider order:
-
-1. Anthropic if `ANTHROPIC_API_KEY` is set
-2. OpenAI if `OPENAI_API_KEY` is set
-3. Deterministic template (no key required, always works)
-
-Force template-only with `COPY_PROVIDER=template`.
-
-## WhatsApp Status Callbacks
-
-Your WhatsApp bot reports lifecycle events back to:
-
-```bash
-curl -X POST http://localhost:8787/webhooks/wa-status \
-  -H "Content-Type: application/json" \
+# 3. Lead responde, bot detecta INTERESSE
+curl -X POST $LEAD_STUDIO_BASE_URL/webhooks/interest \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d "{\"leadId\":\"lead_xxx\",\"status\":\"replied\"}"
+  -d '{
+    "leadId":"lead_abc",
+    "signals":["asked_for_example","asked_price"],
+    "lead":{"businessName":"Padaria do João","category":"padaria","city":"Maringá","phone":"+5544997591286","websiteStatus":"missing"}
+  }'
+# → 201 { "briefId": "brief_xxx", "siteUrl": "https://lead-studio/sites/brief_xxx/index.html" }
+# Bot pega siteUrl e manda no WA do lead
+
+# 4. Lead aceita comprar
+curl -X POST $LEAD_STUDIO_BASE_URL/webhooks/sale \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{"leadId":"lead_abc","package":"BASIC","soldPrice":497,"paymentConfirmed":false}'
+# → 201 { "status": "awaiting_payment" }
+
+# 5. PIX confirma
+curl -X POST $LEAD_STUDIO_BASE_URL/webhooks/payment \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{"briefId":"brief_xxx","paymentMethod":"pix","paymentReference":"E1234"}'
+# → 200 { "status": "paid" }
+
+# 6. Owner aprova no painel → Lead Studio chama bot pra entregar
+# Bot recebe POST em /lead-studio/site-deliver, manda link ao cliente.
 ```
 
-Valid statuses: `sent | delivered | read | replied | call_scheduled | sold | lost | opted_out | failed`. They update `lead.status`, `lead.lastEngagement`, and `lead.lastEngagementAt` in the CSV — visible in the dashboard.
+### Detectores de interesse no bot (sugestão)
 
-## Payment Gate
-
-A sale only triggers the site builder when payment is confirmed. Two paths:
-
-- Include `paymentConfirmed: true`, `paymentMethod`, `paymentReference` in the original `/webhooks/sale` payload.
-- OR post payment confirmation separately when it clears:
-
-  ```bash
-  curl -X POST http://localhost:8787/webhooks/payment \
-    -H "Content-Type: application/json" \
-    -H "x-webhook-secret: $WEBHOOK_SECRET" \
-    -d "{\"briefId\":\"brief_xxx\",\"paymentMethod\":\"pix\",\"paymentReference\":\"txn_123\"}"
-  ```
-
-Briefs without confirmed payment stay in `awaiting_payment` and are never forwarded to the builder. Auto-delivery to the client is also gated on `paymentConfirmed`.
-
-## Reference Site Builder
-
-If you don't have an external site builder, the server can generate one locally (`AUTO_BUILD_SITE=true`, default). On a paid sale (or after `/webhooks/payment`), it writes:
-
-```
-data/output/sites/<briefId>/index.html
-data/output/sites/<briefId>/content.json
+```python
+import re
+INTEREST_PATTERNS = [
+    r"\bquanto custa\b", r"\bqual.{0,5}pre[çc]o\b", r"\bvalor\b",
+    r"\bmanda.{0,8}exemplo\b", r"\bquero ver\b", r"\bmostr[ae]\b",
+    r"\btopo\b", r"\bbeleza\b", r"\bvamos\b", r"\binteressad",
+    r"\bcomo funciona\b", r"\bqual.{0,5}plano\b", r"\btem demo\b"
+]
+def detect_interest(msg):
+    return any(re.search(p, msg.lower()) for p in INTEREST_PATTERNS)
 ```
 
-Served at `http://localhost:8787/sites/<briefId>/index.html`. The dashboard surfaces a preview link and an "Aprovar brief" button. Approval then triggers auto-delivery to `CLIENT_DELIVERY_WEBHOOK_URL`.
+### Status WhatsApp válidos (`/webhooks/wa-status`)
 
-Build on demand:
+`sent` · `delivered` · `read` · `replied` · `interest` · `call_scheduled` · `sold` · `lost` · `opted_out` · `failed`
+
+### Idempotência
+
+Lead Studio dedupe:
+- `/webhooks/interest`: mesmo `leadId` retorna `duplicate: true` sem criar 2º brief
+- `/webhooks/sale`: atualiza brief existente do mesmo lead
+- `/webhooks/payment`: mesmo `paymentReference` não re-processa
+
+Bot SHOULD reciprocar com `idempotencyKey` no body.
+
+### Retry policy
+
+Outbound webhooks (Lead Studio → seu bot) tentam 3x: 1s, 3s, 9s com jitter. Falha final → evento `webhook_dead_letter` no log. Bot recomendado fazer mesmo.
+
+### Estados do brief
+
+```
+interested → demo_built → demo_sent → sold → awaiting_payment → paid → approved → delivered
+                                                                                   └→ lost
+```
+
+---
+
+## Componentes do Lead Studio
+
+### Endpoints públicos
+
+```
+GET  /health
+GET  /                     dashboard
+GET  /sites/<briefId>/...  preview do site gerado
+```
+
+### Endpoints webhook (HMAC secret)
+
+```
+POST /webhooks/interest      bot dispara interesse → gera site demo
+POST /webhooks/sale          venda fechada
+POST /webhooks/payment       pagamento confirmado
+POST /webhooks/wa-status     engagement
+POST /webhooks/site-built    builder externo notifica (opcional, se SITE_BUILDER_WEBHOOK_URL set)
+```
+
+### API dashboard (DASHBOARD_TOKEN opcional)
+
+```
+GET  /api/leads
+POST /api/collect
+POST /api/dispatch/dry-run
+POST /api/leads/:id/approve|reject
+GET  /api/site-briefs
+GET  /api/stats
+GET  /api/events?limit=N
+GET  /api/campaign
+POST /api/campaign
+POST /api/campaign/preview
+POST /api/site-briefs/:id/build
+POST /api/site-briefs/:id/send-demo
+POST /api/site-briefs/:id/approve
+```
+
+---
+
+## CLI
 
 ```bash
+node src/cli.js collect --provider apify --apifyActorId compass~google-maps-scraper \
+  --apifyInput '{"searchStringsArray":["padarias em Maringa"]}'
+
+node src/cli.js approve --leads data/output/leads.csv --ids lead_abc --consent true
+
+node src/cli.js dispatch --leads data/output/leads.csv --webhook https://seu-bot/lead-studio/leads
+
 node src/cli.js build --brief brief_xxx
-# or
-curl -X POST http://localhost:8787/api/site-briefs/brief_xxx/build
 ```
 
-Builder content provider order: Anthropic → OpenAI → template (same fallback chain as the copy generator).
+---
 
-## Full End-to-End Flow
+## Arquitetura modular
 
 ```
-Apify scrape ──┐
-Google Places ─┼─► score/filter ─► leads.csv (carries salesStrategy)
-Seed CSV ──────┘                              │
-                                              ▼
-              dispatch ─► OUTREACH_WEBHOOK_URL (your WhatsApp sales bot)
-              payload includes strategy{mode, escalateToCallOn[], hint}
-                          and copy{whatsappOpener, followUp, voicemail}
-                                              │
-              your bot reports status ──► /webhooks/wa-status
-                                              │
-              sale ──► /webhooks/sale ─► brief
-                       paymentConfirmed?     yes ─► forward to builder OR auto-build
-                                              no  ─► awaiting_payment
-                                              │
-                       /webhooks/payment ─────┘ unlocks
-                                              │
-              external builder ─► /webhooks/site-built (siteUrl)
-              OR
-              local builder writes data/output/sites/<id>/index.html
-                                              │
-              YOU APPROVE in dashboard  ◄── only manual step
-                                              │
-              auto ─► CLIENT_DELIVERY_WEBHOOK_URL (your client WA bot)
-                      (requires status=approved AND paymentConfirmed AND siteUrl)
+src/
+├── server.js                slim router
+├── server/helpers.js        sendJson, readJson, assertAuthorized
+├── webhooks/
+│   ├── postWebhook.js
+│   ├── postWebhookWithRetry.js   3 tries exponential backoff
+│   ├── signPayload.js            HMAC sha256
+│   ├── dispatchLeads.js
+│   ├── applyWaStatus.js
+│   └── outreachDecision.js
+├── interest/handleInterest.js
+├── sale/{createSiteBrief,handleSale}.js
+├── payment/applyPayment.js
+├── delivery/{maybeDeliver,sendDemo}.js
+├── builder/
+│   ├── siteBuilder.js
+│   ├── autoBuild.js
+│   └── templates/
+│       ├── themes.js              6 categorias (padaria, dentista, oficina, salão, restaurante, genérico)
+│       └── renderThemed.js        HTML responsivo com Google Fonts + Unsplash
+├── copy/outreachCopy.js     IA copy WhatsApp personalizada
+├── campaign/campaign.js     editor de pitch no dashboard
+├── observability/{computeStats,readRecentEvents}.js
+├── providers/{apify,googlePlaces,seedCsv}Provider.js
+└── ...
 ```
+
+Regra: **1 função pública = 1 arquivo**. Helpers privados prefix `_`.
+
+---
+
+## Testes
+
+```bash
+npm test     # 25/25 passing
+```
+
+Cobertura: copy generator, campaign, csv parsing, scoring, site builder, server endpoints, WA status, payment gate, stats aggregation, sales strategy.
+
+---
+
+## Tabs do dashboard
+
+- **Painel** — KPIs (leads, score, vendas, receita), funil 5 etapas, distribuição fontes+estratégias, timeline live
+- **Leads** — tabela com filtros, status WA, aprovar/rejeitar inline
+- **Briefs** — kanban 5 colunas (aguardando pgto / revisão / pronto / aprovado / entregue)
+- **Pitch** — editor de oferta+preço+tom+CTA, preview com IA mostra mensagem real
+- **Eventos** — log JSON completo, copiar clipboard
+- **Config** — referência endpoints
+
+---
+
+## Roadmap
+
+Backlog priorizado:
+
+1. Idempotência interna (saleId hash) — feito ✓
+2. Retry exponencial outbound — feito ✓
+3. Auth dashboard — feito ✓ (DASHBOARD_TOKEN)
+4. Templates por categoria — feito ✓ (6 temas)
+5. Cron coleta Apify diária
+6. Cost tracker IA (tokens + R$/mês)
+7. LGPD opt-out público
+8. DB SQLite migration (substitui CSV/JSON)
+9. Deploy fixo (Railway/Render/VPS) — substitui tunnel Cloudflared
+10. CRM sync (HubSpot/Airtable/Sheets)
+
+---
+
+## Licença
+
+Privado. Pertence ao autor.
+
+---
+
+**Dúvidas integração? Veja [docs/BOT-INTEGRATION-V2.md](./docs/BOT-INTEGRATION-V2.md) — spec completa com payloads, state machine e exemplos curl.**
