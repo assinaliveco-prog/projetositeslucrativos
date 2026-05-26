@@ -48,13 +48,18 @@ const TAB_TITLES = {
   dashboard: "Painel",
   leads: "Leads",
   briefs: "Briefs de site",
+  pitch: "Pitch da campanha",
   events: "Eventos",
   settings: "Configuração"
 };
 
+const PITCH_FIELDS = ["name", "offer", "package", "price", "paymentTerms", "tone", "cta", "restrictions", "audience", "signature"];
+
 initTheme();
 bindUI();
+bindPitchUI();
 await refresh();
+await loadPitchIntoForm();
 startPolling();
 
 function bindUI() {
@@ -85,6 +90,91 @@ function bindUI() {
     await navigator.clipboard.writeText(JSON.stringify(state.events, null, 2));
     toast("Eventos copiados", "success");
   });
+}
+
+function bindPitchUI() {
+  const saveBtn = $("#pitchSaveBtn");
+  const previewBtn = $("#pitchPreviewBtn");
+  const templateBtn = $("#pitchTemplateBtn");
+  if (!saveBtn) return;
+  saveBtn.addEventListener("click", savePitch);
+  previewBtn.addEventListener("click", () => previewPitch(false));
+  templateBtn.addEventListener("click", () => previewPitch(true));
+}
+
+async function loadPitchIntoForm() {
+  try {
+    const r = await api("/api/campaign");
+    fillPitchForm(r.campaign);
+  } catch (err) {
+    toast(`Falha load campanha: ${err.message}`, "error");
+  }
+}
+
+function fillPitchForm(campaign) {
+  const map = {
+    name: "#pitchName",
+    offer: "#pitchOffer",
+    package: "#pitchPackage",
+    price: "#pitchPrice",
+    paymentTerms: "#pitchPayment",
+    tone: "#pitchTone",
+    cta: "#pitchCta",
+    restrictions: "#pitchRestrictions",
+    audience: "#pitchAudience",
+    signature: "#pitchSignature"
+  };
+  for (const [field, sel] of Object.entries(map)) {
+    const el = $(sel);
+    if (el) el.value = campaign[field] ?? "";
+  }
+  if (campaign.updatedAt) $("#pitchSavedAt").textContent = `salvo ${new Date(campaign.updatedAt).toLocaleString("pt-BR")}`;
+}
+
+function readPitchForm() {
+  return {
+    name: $("#pitchName").value,
+    offer: $("#pitchOffer").value,
+    package: $("#pitchPackage").value,
+    price: $("#pitchPrice").value,
+    paymentTerms: $("#pitchPayment").value,
+    tone: $("#pitchTone").value,
+    cta: $("#pitchCta").value,
+    restrictions: $("#pitchRestrictions").value,
+    audience: $("#pitchAudience").value,
+    signature: $("#pitchSignature").value
+  };
+}
+
+async function savePitch() {
+  try {
+    const r = await api("/api/campaign", { method: "POST", body: JSON.stringify(readPitchForm()) });
+    fillPitchForm(r.campaign);
+    toast("Campanha salva", "success");
+  } catch (err) {
+    toast(`Erro salvar: ${err.message}`, "error");
+  }
+}
+
+async function previewPitch(forceTemplate) {
+  $("#previewMessage").textContent = "Gerando...";
+  $("#previewSource").textContent = "...";
+  $("#previewVariant").textContent = "...";
+  try {
+    const r = await api("/api/campaign/preview", {
+      method: "POST",
+      body: JSON.stringify({ campaign: readPitchForm(), forceTemplate })
+    });
+    $("#previewMessage").textContent = r.copy.whatsappOpener || "(vazio)";
+    $("#previewSource").textContent = r.copy.source;
+    $("#previewVariant").textContent = r.copy.variant;
+    $("#previewFollowup").textContent = r.copy.followUp || "—";
+    $("#previewVoicemail").textContent = r.copy.voicemail || "—";
+    if (r.copy.error) toast(`IA erro: ${r.copy.error}`, "error");
+  } catch (err) {
+    $("#previewMessage").textContent = `Erro: ${err.message}`;
+    toast(err.message, "error");
+  }
 }
 
 function initTheme() {

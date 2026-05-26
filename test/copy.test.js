@@ -11,10 +11,11 @@ test("pickVariant prioritizes missing website over reputation", () => {
 });
 
 test("renderTemplate mentions business and city", () => {
-  const tpl = renderTemplate({ businessName: "Padaria Boa Vista", city: "Curitiba", category: "padarias" }, "no_website");
+  const tpl = renderTemplate({ businessName: "Padaria Boa Vista", city: "Curitiba", category: "padarias" }, "no_website", { offer: "Site rápido.", cta: "Topa ver?" });
   assert.match(tpl.whatsappOpener, /Padaria Boa Vista/);
   assert.match(tpl.whatsappOpener, /Curitiba/);
-  assert.match(tpl.whatsappOpener, /padarias/);
+  assert.match(tpl.whatsappOpener, /Site rápido/);
+  assert.match(tpl.whatsappOpener, /Topa ver\?/);
   assert.ok(tpl.followUp.length > 0);
   assert.ok(tpl.voicemail.length > 0);
 });

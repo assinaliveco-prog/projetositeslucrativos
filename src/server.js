@@ -9,6 +9,8 @@ import { appendEvent, listSiteBriefs, loadLeadsCsv, readSiteBrief, saveSiteBrief
 import { postWebhook } from "./webhooks.js";
 import { WA_STATUS_EVENTS } from "./types.js";
 import { buildSiteFromBrief } from "./builder/siteBuilder.js";
+import { loadCampaign, saveCampaign, DEFAULT_CAMPAIGN } from "./campaign/campaign.js";
+import { generateOutreachCopy } from "./copy/outreachCopy.js";
 
 const config = getConfig();
 
@@ -76,6 +78,41 @@ export function startServer(options = {}) {
         const limit = Number(url.searchParams.get("limit") || 50);
         const events = await readRecentEvents(limit);
         return sendJson(res, 200, { ok: true, events });
+      }
+
+      if (req.method === "GET" && url.pathname === "/api/campaign") {
+        const campaign = await loadCampaign();
+        return sendJson(res, 200, { ok: true, campaign, defaults: DEFAULT_CAMPAIGN });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/campaign") {
+        const patch = await readJson(req);
+        const saved = await saveCampaign(patch);
+        await appendEvent({ type: "campaign_updated", name: saved.name });
+        return sendJson(res, 200, { ok: true, campaign: saved });
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/campaign/preview") {
+        const body = await readJson(req);
+        const sampleLead = body.lead || {
+          businessName: "Padaria Boa Vista",
+          category: "padaria",
+          city: "Curitiba",
+          phone: "+5541999990000",
+          websiteStatus: "missing",
+          reputationTier: "fair",
+          rating: "4.2",
+          reviewCount: "18",
+          reasons: "no website listed; low review volume"
+        };
+        const campaign = body.campaign ? { ...DEFAULT_CAMPAIGN, ...body.campaign } : await loadCampaign();
+        const copy = await generateOutreachCopy(sampleLead, {
+          campaign,
+          anthropicApiKey: runtime.anthropicApiKey,
+          openaiApiKey: runtime.openaiApiKey,
+          copyProvider: body.forceTemplate ? "template" : undefined
+        });
+        return sendJson(res, 200, { ok: true, copy, lead: sampleLead, campaign });
       }
 
       if (req.method === "POST" && req.url === "/webhooks/sale") {

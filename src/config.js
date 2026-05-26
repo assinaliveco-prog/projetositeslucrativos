@@ -19,7 +19,9 @@ export function getConfig(overrides = {}) {
     defaultSalesStrategy: overrides.defaultSalesStrategy ?? process.env.DEFAULT_SALES_STRATEGY ?? "adaptive",
     autoDeliverSite: parseBoolean(overrides.autoDeliverSite ?? process.env.AUTO_DELIVER_SITE ?? true),
     autoBuildSite: parseBoolean(overrides.autoBuildSite ?? process.env.AUTO_BUILD_SITE ?? true),
-    publicBaseUrl: overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? ""
+    publicBaseUrl: overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? "",
+    anthropicApiKey: overrides.anthropicApiKey ?? process.env.ANTHROPIC_API_KEY ?? "",
+    openaiApiKey: overrides.openaiApiKey ?? process.env.OPENAI_API_KEY ?? ""
   };
 }
 

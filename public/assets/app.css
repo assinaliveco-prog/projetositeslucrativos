@@ -512,3 +512,76 @@ pre#runLog {
 }
 
 .hidden { display: none !important; }
+
+/* PITCH TAB */
+.pitch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
+  gap: 20px;
+}
+.pitch-form { display: flex; flex-direction: column; gap: 12px; }
+.pitch-form label {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 12px; color: var(--muted); font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.04em;
+}
+.pitch-form input, .pitch-form textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: 14px/1.5 inherit;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.pitch-form input:focus, .pitch-form textarea:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
+}
+.pitch-form textarea { resize: vertical; font-family: inherit; }
+.pitch-row { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+
+.pitch-preview {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  position: sticky;
+  top: 12px;
+  align-self: start;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.pitch-preview h3 { color: var(--ink); }
+.preview-meta { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.phone-mock {
+  background: #0a0e15;
+  border-radius: var(--radius);
+  padding: 14px;
+  border: 1px solid var(--border);
+}
+.phone-head { color: var(--muted); font-size: 11px; margin-bottom: 8px; }
+.phone-msg {
+  background: #064e3b;
+  color: #d1fae5;
+  padding: 10px 12px;
+  border-radius: 12px 12px 12px 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.phone-time { color: var(--muted); font-size: 10px; text-align: right; margin-top: 4px; }
+.preview-followup { font-size: 12px; color: var(--ink-2); }
+.preview-followup summary { cursor: pointer; color: var(--accent); font-weight: 600; padding: 4px 0; }
+.preview-followup p { margin: 6px 0; }
+
+@media (max-width: 900px) {
+  .pitch-grid { grid-template-columns: 1fr; }
+  .pitch-preview { position: relative; top: 0; }
+  .pitch-row { grid-template-columns: 1fr; }
+}

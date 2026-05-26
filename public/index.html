@@ -30,6 +30,9 @@
             <span class="ic">◈</span><span>Briefs</span>
             <span class="badge" id="navBriefCount">0</span>
           </a>
+          <a href="#pitch" data-tab="pitch">
+            <span class="ic">✎</span><span>Pitch</span>
+          </a>
           <a href="#events" data-tab="events">
             <span class="ic">≣</span><span>Eventos</span>
           </a>
@@ -193,6 +196,78 @@
                 <h3>Entregue</h3>
                 <div class="lane-body" id="laneDelivered"></div>
               </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- PITCH TAB -->
+        <section class="tab hidden" data-tab="pitch">
+          <section class="card">
+            <header class="card-head">
+              <div>
+                <p class="eyebrow">Campanha ativa</p>
+                <h2>Pitch — defina o que o bot vai falar</h2>
+              </div>
+              <span class="meta" id="pitchSavedAt">—</span>
+            </header>
+            <div class="pitch-grid">
+              <div class="pitch-form">
+                <label>Nome da campanha
+                  <input id="pitchName" type="text" placeholder="Ex: Padarias Curitiba" />
+                </label>
+                <label>Oferta — o que você vende, em 1-2 frases
+                  <textarea id="pitchOffer" rows="3" placeholder="Sites prontos para negócios locais. Entrega em 7 dias..."></textarea>
+                </label>
+                <div class="pitch-row">
+                  <label>Pacote
+                    <input id="pitchPackage" type="text" placeholder="BASIC / PRO / etc." />
+                  </label>
+                  <label>Preço
+                    <input id="pitchPrice" type="text" placeholder="R$ 497" />
+                  </label>
+                </div>
+                <label>Condições de pagamento
+                  <input id="pitchPayment" type="text" placeholder="à vista no PIX ou 2x no cartão" />
+                </label>
+                <label>Tom de voz
+                  <input id="pitchTone" type="text" placeholder="descontraído, brasileiro, direto, sem giria pesada" />
+                </label>
+                <label>CTA — pergunta final preferida
+                  <input id="pitchCta" type="text" placeholder="Posso te mandar 2 exemplos?" />
+                </label>
+                <label>Restrições — o que NÃO fazer
+                  <textarea id="pitchRestrictions" rows="3" placeholder="não inventar preço, máx 4 linhas, terminar com pergunta..."></textarea>
+                </label>
+                <label>Público-alvo
+                  <textarea id="pitchAudience" rows="2" placeholder="donos de pequenos negócios locais 30-60 anos não-técnicos"></textarea>
+                </label>
+                <label>Assinatura (opcional)
+                  <input id="pitchSignature" type="text" placeholder="Ex: Joao - Sharkbot Sites" />
+                </label>
+                <div class="row-actions" style="margin-top: 8px">
+                  <button id="pitchSaveBtn" type="button">Salvar campanha</button>
+                  <button id="pitchPreviewBtn" type="button" class="secondary">Gerar preview com IA</button>
+                  <button id="pitchTemplateBtn" type="button" class="ghost">Preview só template</button>
+                </div>
+              </div>
+
+              <aside class="pitch-preview">
+                <h3>Preview</h3>
+                <div class="preview-meta">
+                  <span class="pill" id="previewSource">—</span>
+                  <span class="pill" id="previewVariant">—</span>
+                </div>
+                <div class="phone-mock">
+                  <div class="phone-head">📱 Padaria Boa Vista · Curitiba</div>
+                  <div class="phone-msg" id="previewMessage">Salve a campanha e clique em "Gerar preview" para ver como a mensagem fica.</div>
+                  <div class="phone-time">agora</div>
+                </div>
+                <details class="preview-followup">
+                  <summary>Mensagens de follow-up</summary>
+                  <p><strong>Follow-up:</strong> <span id="previewFollowup">—</span></p>
+                  <p><strong>Voicemail:</strong> <span id="previewVoicemail">—</span></p>
+                </details>
+              </aside>
             </div>
           </section>
         </section>
