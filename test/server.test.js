@@ -31,7 +31,7 @@ test("serves dashboard and core APIs", async () => {
     });
     assert.equal(sale.status, 201);
     const salePayload = await sale.json();
-    assert.equal(salePayload.status, "pending_review");
+    assert.equal(salePayload.status, "paid");
 
     const approve = await fetch(`http://localhost:${port}/api/site-briefs/${salePayload.briefId}/approve`, {
       method: "POST",

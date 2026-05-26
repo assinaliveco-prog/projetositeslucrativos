@@ -21,7 +21,8 @@ export function getConfig(overrides = {}) {
     autoBuildSite: parseBoolean(overrides.autoBuildSite ?? process.env.AUTO_BUILD_SITE ?? true),
     publicBaseUrl: overrides.publicBaseUrl ?? process.env.PUBLIC_BASE_URL ?? "",
     anthropicApiKey: overrides.anthropicApiKey ?? process.env.ANTHROPIC_API_KEY ?? "",
-    openaiApiKey: overrides.openaiApiKey ?? process.env.OPENAI_API_KEY ?? ""
+    openaiApiKey: overrides.openaiApiKey ?? process.env.OPENAI_API_KEY ?? "",
+    dashboardToken: overrides.dashboardToken ?? process.env.DASHBOARD_TOKEN ?? ""
   };
 }
 
